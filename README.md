@@ -1,6 +1,23 @@
 # loulan-xy
 
-用同一模型、条件、Latent 和种子比较 KSampler 的采样器与调度器。一次排队生成一张 XY 总图、每个成功组合的带标签 PNG 和一份耗时表。节点使用 ComfyUI V3 接口，直接读取当前 KSampler 已注册的选项。开发参考版本为 ComfyUI 0.46.0。
+用同一模型、条件、Latent 和种子比较采样器与调度器。一次排队生成一张 XY 总图、每个成功组合的带标签 PNG 和一份耗时表。节点使用 ComfyUI V3 接口，读取当前 KSampler 已注册的选项。1.1.0 新增 Ideogram 4.6 原生调度器和文生图示例。
+
+## Ideogram 4.6 dev 文生图 XY
+
+将工作流 JSON 拖入 ComfyUI，在三个加载器里选好 Ideogram 4.6 dev 扩散模型、Qwen3-VL 8B 文本编码器和 Flux 2 VAE，点击运行。第一次可以直接用示例里印有 **BLUE HOUR** 字样的茶罐比较字形和构图。[下载工作流](examples/ideogram-4-6-text-to-image-xy.json) · [官方 ComfyUI 权重](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy)
+
+| 调度器（行） | Euler（列） | Heun（列） |
+| --- | --- | --- |
+| `ideogram_4.6` | 原生基准 | 更换采样器 |
+| `simple` | 更换调度器 | 同时更换两项 |
+
+[![Ideogram 4.6 dev 四格实测。横轴为 Euler 和 Heun，纵轴为 ideogram_4.6 和 simple。](docs/images/ideogram-4-6/grid.webp)](docs/images/ideogram-4-6/grid.webp)
+
+在 ComfyUI 0.48.0 上，左上角 `Euler × ideogram_4.6` 的 1184 × 1760 原图与独立运行 `BasicGuider → SamplerCustomAdvanced` 得到的原生 Euler 结果逐像素一致。图下方的秒数只记录本次运行的采样耗时。
+
+四格共用种子 `42`、12 步、CFG `1`、denoise `1` 和 `1184 × 1760` 的画幅。`ideogram_4.6` 调用 ComfyUI 的 `Ideogram4Scheduler`，按实际宽高计算噪声序列，采用 `mu=1.25`、`std=2.25`、`alpha=0.25`。若列表里没有此项，请检查 Loulan XY 是否为 1.1.0 或更高版本，以及 ComfyUI 的 `Ideogram4Scheduler` 是否有 `alpha` 参数。
+
+默认直接编码原提示词。想比较改写后的提示词时，选好工作流中的 Magic Prompt LoRA，将「Magic Prompt · 可选改写」的 `caption` 输出拖到「Encode · 文本编码」的 `text` 输入。四格会共用同一次改写结果。
 
 ## Krea 2 Turbo 实测
 
@@ -30,7 +47,7 @@
 
 将 [Anima 3×2 工作流](examples/anima-xy.json) 拖入画布。示例使用 `anima-base-v1.0.safetensors`、`qwen_3_06b_base.safetensors` 和 `qwen_image_vae.safetensors`，以相同的 seed 比较 3 个采样器 × 2 个调度器。点击运行，随后使用执行端的「查看结果」。
 
-按模型选择其他公开示例：[Qwen Image 2.1](examples/qwen-image-2-1-xy.json)、[MOSS Image](examples/moss-image-xy.json)、[Krea 2 Turbo](examples/krea-2-turbo-xy.json)、[Z-Image Turbo](examples/z-image-turbo-xy.json)。将对应 JSON 拖入画布，在加载器里选择已安装的模型权重、文本编码器和 VAE。所有示例都使用中性的静物提示词和同一固定种子。
+其他模型也有单独的示例。将对应 JSON 拖入画布，在加载器里选择已安装的模型权重、文本编码器和 VAE。每个示例使用中性静物提示词，同一矩阵中的所有组合共用固定种子。[Ideogram 4.6 dev](examples/ideogram-4-6-text-to-image-xy.json) · [Qwen Image 2.1](examples/qwen-image-2-1-xy.json) · [MOSS Image](examples/moss-image-xy.json) · [Krea 2 Turbo](examples/krea-2-turbo-xy.json) · [Z-Image Turbo](examples/z-image-turbo-xy.json)
 
 也可以在节点搜索框输入 `loulan-xy`，把节点接进自己的文生图、图生图工作流。测试单位为一张静态图，使用单帧、batch size 为 1 的 Latent。
 
@@ -40,7 +57,7 @@
 | 同一采样器，多种调度器 | 「调度器测试」设为 `test`，勾选调度器，选择固定采样器。 |
 | 两轴交叉 | 一端设为 `selection` 并输出列表，连接另一端的相应列表输入。另一端设为 `test`。连接方向可以互换。 |
 
-只在测试端连接 `model`、`positive`、`negative`、`latent`、`vae`。模型的 LoRA、采样模型设置等照常接在上游。每次测试端都按照它的 steps、CFG、denoise 执行。单独通过 SAMPLER/SIGMAS 端口提供的算法，只有同时注册到标准 KSampler 名单时才会出现在选择器里。
+只在测试端连接 `model`、`positive`、`negative`、`latent`、`vae`。模型的 LoRA、采样模型设置等照常接在上游。每次测试端都按照它的 steps、CFG、denoise 执行。选择器支持标准 KSampler 中注册的算法，以及本节点单独适配的 `ideogram_4.6`。
 
 ## 选择、运行和续跑
 

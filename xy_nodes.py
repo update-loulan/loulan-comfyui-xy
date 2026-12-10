@@ -9,7 +9,7 @@ import torch
 from comfy_api.latest import io
 from comfy_execution.graph_utils import ExecutionBlocker, is_link
 
-from .engine import run_matrix
+from .engine import available_schedulers, run_matrix
 
 
 MODEL_INPUTS = ("model", "positive", "negative", "latent", "vae")
@@ -99,7 +99,7 @@ def make_pairs(samplers, schedulers, favorites, baseline):
         pairs = [baseline, *pairs]
     pairs = list(dict.fromkeys(pairs))
     check_names([p[0] for p in pairs], comfy.samplers.KSampler.SAMPLERS, "采样器")
-    check_names([p[1] for p in pairs], comfy.samplers.KSampler.SCHEDULERS, "调度器")
+    check_names([p[1] for p in pairs], available_schedulers(), "调度器")
     return pairs, bool(explicit)
 
 
@@ -109,7 +109,7 @@ class _XYNode(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         samplers = list(comfy.samplers.KSampler.SAMPLERS)
-        schedules = list(comfy.samplers.KSampler.SCHEDULERS)
+        schedules = available_schedulers()
         own, opposite = (samplers, schedules) if cls.sampler_axis else (schedules, samplers)
         own_type, other_type = ("LOULAN_SAMPLERS", "LOULAN_SCHEDULERS") if cls.sampler_axis else ("LOULAN_SCHEDULERS", "LOULAN_SAMPLERS")
         name = "采样器" if cls.sampler_axis else "调度器"
@@ -154,7 +154,7 @@ class _XYNode(io.ComfyNode):
                 use_baseline, baseline_sampler, baseline_scheduler, favorites="", seeds="", other_axis=None,
                 model=None, positive=None, negative=None, latent=None, vae=None):
         available = comfy.samplers.KSampler
-        own = check_names(selection, available.SAMPLERS if cls.sampler_axis else available.SCHEDULERS,
+        own = check_names(selection, available.SAMPLERS if cls.sampler_axis else available_schedulers(),
                           "采样器" if cls.sampler_axis else "调度器")
         if mode == "selection":
             if not own:

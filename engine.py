@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import csv
 from datetime import datetime, timezone
 import hashlib
+import inspect
 import json
 import logging
 import os
@@ -17,6 +18,7 @@ from PIL import Image, PngImagePlugin
 import torch
 
 import comfy.model_management as mm
+import comfy.sample
 import comfy.samplers
 import comfy.utils
 from comfy.cli_args import args
@@ -29,6 +31,7 @@ from .render import annotate_single, image_path, render_saved_grid
 
 
 LOG = logging.getLogger(__name__)
+IDEOGRAM46_SCHEDULER = "ideogram_4.6"
 CSV_FIELDS = ("row", "column", "sampler", "scheduler", "seed", "status", "seconds", "relative_speed",
               "relative_time", "width", "height", "filename", "error")
 
@@ -187,12 +190,50 @@ class _UnsupportedImageShape(ValueError):
     pass
 
 
+def available_schedulers():
+    names = list(comfy.samplers.KSampler.SCHEDULERS)
+    execute = getattr(nodes.NODE_CLASS_MAPPINGS.get("Ideogram4Scheduler"), "execute", None)
+    if (execute is not None and IDEOGRAM46_SCHEDULER not in names
+            and "alpha" in inspect.signature(execute).parameters):
+        names.append(IDEOGRAM46_SCHEDULER)
+    return names
+
+
+def _ideogram46_sample(model, positive, negative, latent, sampler, seed, steps, cfg, denoise):
+    from comfy_extras.nodes_custom_sampler import BasicGuider, CFGGuider, RandomNoise, SamplerCustomAdvanced
+
+    samples = latent["samples"]
+    scale = model.get_model_object("latent_format").spacial_downscale_ratio
+    source_scale = latent.get("downscale_ratio_spacial")
+    if source_scale is not None and source_scale != scale:
+        # The advanced sampler resizes empty latents tagged with another VAE's ratio.
+        samples = comfy.sample.fix_empty_latent_channels(model, samples, source_scale)
+    height, width = samples.shape[-2:]
+    if denoise > 0:
+        full_steps = int(steps / denoise)
+        schedule = nodes.NODE_CLASS_MAPPINGS["Ideogram4Scheduler"]
+        sigmas = schedule.execute(full_steps, width * scale, height * scale, 1.25, 2.25, 0.25)[0]
+        sigmas = sigmas[-(steps + 1):]
+    else:
+        sigmas = torch.empty(0, dtype=torch.float32)
+    if cfg == 1.0:
+        guider = BasicGuider.execute(model, positive)[0]
+    else:
+        guider = CFGGuider.execute(model, positive, negative, cfg)[0]
+    noise = RandomNoise.execute(int(seed))[0]
+    algo = comfy.samplers.sampler_object(sampler)
+    return SamplerCustomAdvanced.execute(noise, guider, algo, sigmas, latent)[0]
+
+
 def _sample_one(model, positive, negative, latent, vae, sampler, scheduler,
                 seed, steps, cfg, denoise):
     mm.synchronize()
     start = time.perf_counter()
-    sampled, = nodes.common_ksampler(model, int(seed), steps, cfg, sampler, scheduler,
-                                     positive, negative, latent, denoise=denoise)
+    if scheduler == IDEOGRAM46_SCHEDULER and scheduler not in comfy.samplers.KSampler.SCHEDULERS:
+        sampled = _ideogram46_sample(model, positive, negative, latent, sampler, seed, steps, cfg, denoise)
+    else:
+        sampled, = nodes.common_ksampler(model, int(seed), steps, cfg, sampler, scheduler,
+                                         positive, negative, latent, denoise=denoise)
     mm.synchronize()
     seconds = time.perf_counter() - start
     mm.throw_exception_if_processing_interrupted()
@@ -251,8 +292,9 @@ def run_matrix(*, pairs, seeds, model, positive, negative, latent, vae, steps, c
     if baseline is not None and baseline not in pairs:
         raise ValueError("The baseline must be one of the selected pairs.")
     native = comfy.samplers.KSampler
+    schedules = available_schedulers()
     for s, t in pairs:
-        if s not in native.SAMPLERS or t not in native.SCHEDULERS:
+        if s not in native.SAMPLERS or t not in schedules:
             raise ValueError(f"Sampler or scheduler no longer available: {s} / {t}")
     samples = latent["samples"]
     if (getattr(samples, "is_nested", False) or samples.ndim not in (4, 5)

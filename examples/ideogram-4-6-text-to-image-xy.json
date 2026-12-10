@@ -1,0 +1,1060 @@
+{
+  "id": "f98648e8-bdd8-4f17-b011-4cfb81fbb1a1",
+  "revision": 0,
+  "last_node_id": 13,
+  "last_link_id": 17,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "UNETLoader",
+      "pos": [
+        30,
+        50
+      ],
+      "size": [
+        350,
+        100
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "unet_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "unet_name"
+          },
+          "link": null
+        },
+        {
+          "name": "weight_dtype",
+          "type": "COMBO",
+          "widget": {
+            "name": "weight_dtype"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            7,
+            12
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UNETLoader"
+      },
+      "widgets_values": [
+        "ideogram_4.6_bf16.safetensors",
+        "default"
+      ],
+      "widgets_values_named": {
+        "unet_name": "ideogram_4.6_bf16.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    {
+      "id": 2,
+      "type": "CLIPLoader",
+      "pos": [
+        30,
+        250
+      ],
+      "size": [
+        350,
+        125
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "clip_name"
+          },
+          "link": null
+        },
+        {
+          "name": "type",
+          "type": "COMBO",
+          "widget": {
+            "name": "type"
+          },
+          "link": null
+        },
+        {
+          "name": "device",
+          "type": "COMBO",
+          "shape": 7,
+          "widget": {
+            "name": "device"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            2,
+            13
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPLoader"
+      },
+      "widgets_values": [
+        "qwen3vl_8b_bf16.safetensors",
+        "ideogram4",
+        "default"
+      ],
+      "widgets_values_named": {
+        "clip_name": "qwen3vl_8b_bf16.safetensors",
+        "type": "ideogram4",
+        "device": "default"
+      }
+    },
+    {
+      "id": 3,
+      "type": "VAELoader",
+      "pos": [
+        30,
+        470
+      ],
+      "size": [
+        350,
+        85
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "vae_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "vae_name"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            11
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAELoader"
+      },
+      "widgets_values": [
+        "flux2-vae.safetensors"
+      ],
+      "widgets_values_named": {
+        "vae_name": "flux2-vae.safetensors"
+      }
+    },
+    {
+      "id": 4,
+      "type": "PrimitiveInt",
+      "pos": [
+        30,
+        670
+      ],
+      "size": [
+        295,
+        82
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "value",
+          "type": "INT",
+          "widget": {
+            "name": "value"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "INT",
+          "type": "INT",
+          "links": [
+            4,
+            16
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveInt"
+      },
+      "title": "Width · 宽度",
+      "widgets_values": [
+        1184,
+        "fixed"
+      ],
+      "widgets_values_named": {
+        "value": 1184,
+        "control_after_generate": "fixed"
+      }
+    },
+    {
+      "id": 5,
+      "type": "PrimitiveInt",
+      "pos": [
+        30,
+        820
+      ],
+      "size": [
+        295,
+        82
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "value",
+          "type": "INT",
+          "widget": {
+            "name": "value"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "INT",
+          "type": "INT",
+          "links": [
+            5,
+            17
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveInt"
+      },
+      "title": "Height · 高度",
+      "widgets_values": [
+        1760,
+        "fixed"
+      ],
+      "widgets_values_named": {
+        "value": 1760,
+        "control_after_generate": "fixed"
+      }
+    },
+    {
+      "id": 6,
+      "type": "PrimitiveStringMultiline",
+      "pos": [
+        440,
+        50
+      ],
+      "size": [
+        360,
+        205
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "value",
+          "type": "STRING",
+          "widget": {
+            "name": "value"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            1,
+            15
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "title": "Prompt · 提示词",
+      "widgets_values": [
+        "Studio still life of a cobalt blue enamel tea tin on a pale oak tabletop. The ivory paper label reads \"BLUE HOUR\" in two lines of bold navy lettering. Two bergamot oranges sit beside the tin. Soft window light from the left, simple warm grey background, portrait composition."
+      ],
+      "widgets_values_named": {
+        "value": "Studio still life of a cobalt blue enamel tea tin on a pale oak tabletop. The ivory paper label reads \"BLUE HOUR\" in two lines of bold navy lettering. Two bergamot oranges sit beside the tin. Soft window light from the left, simple warm grey background, portrait composition."
+      }
+    },
+    {
+      "id": 7,
+      "type": "CLIPTextEncode",
+      "pos": [
+        860,
+        200
+      ],
+      "size": [
+        360,
+        170
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "text",
+          "type": "STRING",
+          "widget": {
+            "name": "text"
+          },
+          "link": 1
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            3,
+            8
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "title": "Encode · 文本编码",
+      "widgets_values": [
+        ""
+      ],
+      "widgets_values_named": {
+        "text": ""
+      }
+    },
+    {
+      "id": 8,
+      "type": "ConditioningZeroOut",
+      "pos": [
+        855,
+        490
+      ],
+      "size": [
+        355,
+        60
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            9
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ConditioningZeroOut"
+      }
+    },
+    {
+      "id": 9,
+      "type": "EmptyFlux2LatentImage",
+      "pos": [
+        440,
+        695
+      ],
+      "size": [
+        360,
+        140
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "width",
+          "type": "INT",
+          "widget": {
+            "name": "width"
+          },
+          "link": 4
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "widget": {
+            "name": "height"
+          },
+          "link": 5
+        },
+        {
+          "name": "batch_size",
+          "type": "INT",
+          "widget": {
+            "name": "batch_size"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            10
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "EmptyFlux2LatentImage"
+      },
+      "widgets_values": [
+        1184,
+        1760,
+        1
+      ],
+      "widgets_values_named": {
+        "width": 1184,
+        "height": 1760,
+        "batch_size": 1
+      }
+    },
+    {
+      "id": 10,
+      "type": "LoulanXYSampler",
+      "pos": [
+        1300,
+        45
+      ],
+      "size": [
+        355,
+        580
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "other_axis",
+          "type": "LOULAN_SCHEDULERS",
+          "shape": 7,
+          "link": null
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "shape": 7,
+          "link": null
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "shape": 7,
+          "link": null
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "shape": 7,
+          "link": null
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "shape": 7,
+          "link": null
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "shape": 7,
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "采样器列表",
+          "type": "LOULAN_SAMPLERS",
+          "links": [
+            6
+          ]
+        },
+        {
+          "name": "XY 总图",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "结果目录名",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoulanXYSampler"
+      },
+      "widgets_values": [
+        "selection",
+        [
+          "euler",
+          "heun"
+        ],
+        "ideogram_4.6",
+        42,
+        "fixed",
+        12,
+        1,
+        1,
+        "ideogram-4-6-xy",
+        false,
+        384,
+        false,
+        false,
+        "euler",
+        "ideogram_4.6",
+        "",
+        "",
+        ""
+      ],
+      "widgets_values_named": {
+        "mode": "selection",
+        "selection": [
+          "euler",
+          "heun"
+        ],
+        "fixed": "ideogram_4.6",
+        "seed": 42,
+        "control_after_generate": "fixed",
+        "steps": 12,
+        "cfg": 1,
+        "denoise": 1,
+        "session": "ideogram-4-6-xy",
+        "resume": false,
+        "tile_size": 384,
+        "transpose": false,
+        "use_baseline": false,
+        "baseline_sampler": "euler",
+        "baseline_scheduler": "ideogram_4.6",
+        "favorites": "",
+        "seeds": "",
+        "loulan_xy_controls": ""
+      }
+    },
+    {
+      "id": 11,
+      "type": "LoulanXYScheduler",
+      "pos": [
+        1710,
+        155
+      ],
+      "size": [
+        400,
+        600
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "other_axis",
+          "type": "LOULAN_SAMPLERS",
+          "shape": 7,
+          "link": 6
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "shape": 7,
+          "link": 7
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "shape": 7,
+          "link": 8
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "shape": 7,
+          "link": 9
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "shape": 7,
+          "link": 10
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "shape": 7,
+          "link": 11
+        }
+      ],
+      "outputs": [
+        {
+          "name": "调度器列表",
+          "type": "LOULAN_SCHEDULERS",
+          "links": null
+        },
+        {
+          "name": "XY 总图",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "结果目录名",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoulanXYScheduler"
+      },
+      "widgets_values": [
+        "test",
+        [
+          "ideogram_4.6",
+          "simple"
+        ],
+        "euler",
+        42,
+        "fixed",
+        12,
+        1,
+        1,
+        "ideogram-4-6-xy",
+        false,
+        384,
+        false,
+        true,
+        "euler",
+        "ideogram_4.6",
+        "",
+        "",
+        ""
+      ],
+      "widgets_values_named": {
+        "mode": "test",
+        "selection": [
+          "ideogram_4.6",
+          "simple"
+        ],
+        "fixed": "euler",
+        "seed": 42,
+        "control_after_generate": "fixed",
+        "steps": 12,
+        "cfg": 1,
+        "denoise": 1,
+        "session": "ideogram-4-6-xy",
+        "resume": false,
+        "tile_size": 384,
+        "transpose": false,
+        "use_baseline": true,
+        "baseline_sampler": "euler",
+        "baseline_scheduler": "ideogram_4.6",
+        "favorites": "",
+        "seeds": "",
+        "loulan_xy_controls": ""
+      }
+    },
+    {
+      "id": 12,
+      "type": "LoraLoader",
+      "pos": [
+        30,
+        1110
+      ],
+      "size": [
+        350,
+        155
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 12
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 13
+        },
+        {
+          "name": "lora_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_name"
+          },
+          "link": null
+        },
+        {
+          "name": "strength_model",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_model"
+          },
+          "link": null
+        },
+        {
+          "name": "strength_clip",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_clip"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": null
+        },
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            14
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoraLoader"
+      },
+      "title": "Magic Prompt LoRA",
+      "widgets_values": [
+        "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+        0,
+        1
+      ],
+      "widgets_values_named": {
+        "lora_name": "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+        "strength_model": 0,
+        "strength_clip": 1
+      }
+    },
+    {
+      "id": 13,
+      "type": "Ideogram46MagicPrompt",
+      "pos": [
+        455,
+        1110
+      ],
+      "size": [
+        355,
+        320
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 14
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "widget": {
+            "name": "prompt"
+          },
+          "link": 15
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "name": "max_length",
+          "type": "INT",
+          "widget": {
+            "name": "max_length"
+          },
+          "link": null
+        },
+        {
+          "name": "temperature",
+          "type": "FLOAT",
+          "widget": {
+            "name": "temperature"
+          },
+          "link": null
+        },
+        {
+          "name": "top_k",
+          "type": "INT",
+          "widget": {
+            "name": "top_k"
+          },
+          "link": null
+        },
+        {
+          "name": "top_p",
+          "type": "FLOAT",
+          "widget": {
+            "name": "top_p"
+          },
+          "link": null
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "shape": 7,
+          "link": 16
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "shape": 7,
+          "link": 17
+        },
+        {
+          "name": "images",
+          "type": "COMFY_AUTOGROW_V3",
+          "link": null
+        },
+        {
+          "name": "images.image1",
+          "type": "IMAGE",
+          "shape": 7,
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "caption",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Ideogram46MagicPrompt"
+      },
+      "title": "Magic Prompt · 可选改写",
+      "widgets_values": [
+        "",
+        42,
+        "fixed",
+        8192,
+        0.7,
+        20,
+        0.8
+      ],
+      "widgets_values_named": {
+        "prompt": "",
+        "seed": 42,
+        "control_after_generate": "fixed",
+        "max_length": 8192,
+        "temperature": 0.7,
+        "top_k": 20,
+        "top_p": 0.8
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      6,
+      0,
+      7,
+      0,
+      "STRING"
+    ],
+    [
+      2,
+      2,
+      0,
+      7,
+      1,
+      "CLIP"
+    ],
+    [
+      3,
+      7,
+      0,
+      8,
+      0,
+      "CONDITIONING"
+    ],
+    [
+      4,
+      4,
+      0,
+      9,
+      0,
+      "INT"
+    ],
+    [
+      5,
+      5,
+      0,
+      9,
+      1,
+      "INT"
+    ],
+    [
+      6,
+      10,
+      0,
+      11,
+      0,
+      "LOULAN_SAMPLERS"
+    ],
+    [
+      7,
+      1,
+      0,
+      11,
+      1,
+      "MODEL"
+    ],
+    [
+      8,
+      7,
+      0,
+      11,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      9,
+      8,
+      0,
+      11,
+      3,
+      "CONDITIONING"
+    ],
+    [
+      10,
+      9,
+      0,
+      11,
+      4,
+      "LATENT"
+    ],
+    [
+      11,
+      3,
+      0,
+      11,
+      5,
+      "VAE"
+    ],
+    [
+      12,
+      1,
+      0,
+      12,
+      0,
+      "MODEL"
+    ],
+    [
+      13,
+      2,
+      0,
+      12,
+      1,
+      "CLIP"
+    ],
+    [
+      14,
+      12,
+      1,
+      13,
+      0,
+      "CLIP"
+    ],
+    [
+      15,
+      6,
+      0,
+      13,
+      1,
+      "STRING"
+    ],
+    [
+      16,
+      4,
+      0,
+      13,
+      7,
+      "INT"
+    ],
+    [
+      17,
+      5,
+      0,
+      13,
+      8,
+      "INT"
+    ]
+  ],
+  "groups": [
+    {
+      "title": "Optional Magic Prompt · 启用时把 caption 接到文本编码节点的 text",
+      "bounding": [
+        0,
+        1015,
+        850,
+        457
+      ],
+      "color": "#395b68",
+      "font_size": 20,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.58,
+      "offset": [
+        65,
+        45
+      ]
+    }
+  },
+  "version": 0.4
+}
