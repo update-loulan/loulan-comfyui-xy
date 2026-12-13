@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import comfy.samplers
+from comfy.controlnet import ControlBase
 import folder_paths
 import torch
 from comfy_api.latest import io
@@ -17,20 +18,40 @@ MODEL_FILES = {
     "ckpt_name": "checkpoints", "unet_name": "diffusion_models",
     "clip_name": "text_encoders", "clip_name1": "text_encoders",
     "clip_name2": "text_encoders", "clip_name3": "text_encoders",
+    "clip_name4": "text_encoders",
     "vae_name": "vae", "lora_name": "loras", "control_net_name": "controlnet",
 }
+
+
+class _UnverifiableInput(Exception):
+    """We can sample an opaque input, but cannot safely reuse its output."""
 
 
 def source_identity(hidden, latent, positive, negative):
     """Fingerprint only the five generation inputs, independent of the UI and XY settings."""
     digest = hashlib.sha256()
     visited = set()
+    controls = set()
 
     def add(value):
         if isinstance(value, torch.Tensor):
+            if value.is_nested or value.layout != torch.strided or value.is_quantized or value.is_meta:
+                raise _UnverifiableInput
             digest.update(str((tuple(value.shape), value.dtype)).encode())
             raw = value.detach().to("cpu").contiguous().reshape(-1).view(torch.uint8)
             digest.update(memoryview(raw.numpy()))
+        elif isinstance(value, ControlBase):
+            # The graph records a LoadImage filename, but a replacement file can
+            # change the hint without changing any node or widget in that graph.
+            if type(value).__module__ != ControlBase.__module__ or id(value) in controls:
+                raise _UnverifiableInput
+            controls.add(id(value))
+            add([type(value).__qualname__, value.cond_hint_original, value.extra_concat_orig,
+                 value.strength, value.strength_type.name, value.timestep_percent_range,
+                 value.compression_ratio, value.upscale_algorithm, value.global_average_pooling,
+                 value.concat_mask, value.extra_args, value.extra_conds, value.extra_hooks,
+                 value.previous_controlnet])
+            controls.remove(id(value))
         elif isinstance(value, dict):
             for key in sorted(value, key=str):
                 add(str(key))
@@ -40,9 +61,10 @@ def source_identity(hidden, latent, positive, negative):
             for item in value:
                 add(item)
             digest.update(b"]")
+        elif isinstance(value, (str, int, float, bool, type(None))):
+            digest.update(json.dumps(value, ensure_ascii=False).encode() + b"\0")
         else:
-            token = value if isinstance(value, (str, int, float, bool, type(None))) else type(value).__qualname__
-            digest.update(json.dumps(token, ensure_ascii=False).encode() + b"\0")
+            raise _UnverifiableInput
 
     def visit(node_id):
         if node_id in visited:
@@ -52,6 +74,9 @@ def source_identity(hidden, latent, positive, negative):
         add([node_id, node["class_type"], node["inputs"]])
         for key, value in node["inputs"].items():
             if is_link(value):
+                if key in MODEL_FILES:
+                    # A linked model picker hides the resolved file from this graph.
+                    raise _UnverifiableInput
                 visit(value[0])
             elif key in MODEL_FILES and isinstance(value, str):
                 filename = folder_paths.get_full_path(MODEL_FILES[key], value)
@@ -59,13 +84,16 @@ def source_identity(hidden, latent, positive, negative):
                     stat = Path(filename).stat()
                     add([filename, stat.st_size, stat.st_mtime_ns])
 
-    inputs = hidden.dynprompt.get_node(hidden.unique_id)["inputs"]
-    for name in MODEL_INPUTS:
-        if is_link(inputs.get(name)):
-            add([name, inputs[name]])
-            visit(inputs[name][0])
-    for data in (latent, positive, negative):
-        add(data)
+    try:
+        inputs = hidden.dynprompt.get_node(hidden.unique_id)["inputs"]
+        for name in MODEL_INPUTS:
+            if is_link(inputs.get(name)):
+                add([name, inputs[name]])
+                visit(inputs[name][0])
+        for data in (latent, positive, negative):
+            add(data)
+    except (_UnverifiableInput, AttributeError, OSError):
+        return None
     return digest.hexdigest()
 
 
@@ -95,7 +123,7 @@ def make_pairs(samplers, schedulers, favorites, baseline):
     pairs = [tuple(p) for p in explicit] or [(s, d) for d in schedulers for s in samplers]
     if not pairs:
         raise ValueError("至少选一个采样器和一个调度器。")
-    if baseline:
+    if baseline and (not explicit or baseline in pairs):
         pairs = [baseline, *pairs]
     pairs = list(dict.fromkeys(pairs))
     check_names([p[0] for p in pairs], comfy.samplers.KSampler.SAMPLERS, "采样器")
@@ -140,6 +168,7 @@ class _XYNode(io.ComfyNode):
                 io.Combo.Input("baseline_scheduler", options=schedules, default=schedules[0], display_name="基准调度器", advanced=True),
                 io.String.Input("favorites", default="", display_name="仅测收藏配对 (JSON)", advanced=True),
                 io.String.Input("seeds", default="", display_name="复测种子（逗号分隔）", advanced=True),
+                io.Boolean.Input("save_originals", default=False, optional=True, display_name="另存无标签原图"),
             ],
             outputs=[io.Custom(own_type).Output(display_name=f"{name}列表"), io.Image.Output(display_name="XY 总图"),
                      io.String.Output(display_name="结果目录名")],
@@ -152,7 +181,7 @@ class _XYNode(io.ComfyNode):
     @classmethod
     def execute(cls, mode, selection, fixed, seed, steps, cfg, denoise, session, resume, tile_size, transpose,
                 use_baseline, baseline_sampler, baseline_scheduler, favorites="", seeds="", other_axis=None,
-                model=None, positive=None, negative=None, latent=None, vae=None):
+                model=None, positive=None, negative=None, latent=None, vae=None, save_originals=False):
         available = comfy.samplers.KSampler
         own = check_names(selection, available.SAMPLERS if cls.sampler_axis else available_schedulers(),
                           "采样器" if cls.sampler_axis else "调度器")
@@ -164,6 +193,8 @@ class _XYNode(io.ComfyNode):
         samplers, schedules = (own, opposite) if cls.sampler_axis else (opposite, own)
         baseline = (baseline_sampler, baseline_scheduler) if use_baseline else None
         pairs, paired = make_pairs(samplers, schedules, favorites, baseline)
+        if baseline not in pairs:
+            baseline = None
         seed_list = parse_seeds(seeds, seed)
         supplied = (model, positive, negative, latent, vae)
         missing = [key for key, value in zip(MODEL_INPUTS, supplied) if value is None]
@@ -172,15 +203,18 @@ class _XYNode(io.ComfyNode):
         samples = latent["samples"]
         if samples.shape[0] != 1 or not (samples.ndim == 4 or samples.ndim == 5 and samples.shape[2] == 1):
             raise ValueError("loulan-xy 的计时单位为一张静态图片，请使用 batch_size=1 的单帧 Latent。")
+        pages = []
         grid, run_id = run_matrix(
             pairs=pairs, seeds=seed_list, model=model, positive=positive, negative=negative, latent=latent, vae=vae,
             steps=steps, cfg=cfg, denoise=denoise, session=session, resume=resume,
             identity=source_identity(cls.hidden, latent, positive, negative),
             prompt=cls.hidden.prompt, extra_pnginfo=cls.hidden.extra_pnginfo, transpose=transpose,
             tile_size=tile_size, baseline=baseline, paired=paired or len(seed_list) > 1,
+            save_originals=save_originals, page_names=pages,
         )
-        preview = {"filename":"grid.png", "subfolder":f"loulan-xy/{run_id}", "type":"output"}
-        return io.NodeOutput(own, grid, run_id, ui={"images":[preview], "run_id":[run_id]})
+        previews = [{"filename": name, "subfolder": f"loulan-xy/{run_id}", "type": "output"}
+                    for name in pages]
+        return io.NodeOutput(own, grid, run_id, ui={"images": previews, "run_id": [run_id]})
 
 
 class LoulanXYSampler(_XYNode):

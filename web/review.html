@@ -32,6 +32,9 @@ small,.muted,#meta{color:var(--muted)}
 .thumb img{display:block;width:100%;height:142px;object-fit:contain}
 .cardbody{padding:9px}.name{font-size:14px;font-weight:650;overflow-wrap:anywhere}.smallbtn{padding:1px 8px;font-size:13px}
 .card .actions{gap:5px;margin-top:6px}.card .error{padding:10px;overflow-wrap:anywhere;color:var(--error)}
+#timing{display:flex;gap:6px 18px;flex-wrap:wrap;margin-top:5px;font-variant-numeric:tabular-nums}
+#timing small{font-size:14px}.rank{font-size:13px;color:var(--accent)}.slow{color:#f4c88e}
+#grids{display:flex;gap:6px;flex-wrap:wrap;max-height:120px;overflow:auto}
 .columns{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;align-items:start}
 @media(max-width:840px){.columns{grid-template-columns:1fr}#runs{width:min(63vw,380px)}}
 .stage{position:relative;max-width:100%;margin:10px auto;background:#0c1010;touch-action:none;user-select:none;line-height:0}
@@ -52,7 +55,7 @@ dialog::backdrop{background:#050809d9}dialog .bar{margin-bottom:10px}
 <main>
 <header><h1>楼兰 XY · 采样对比</h1>
 <div class="selector"><label>测试记录 <select id="runs" aria-label="测试记录"></select></label><button id="refresh">刷新</button></div></header>
-<p id="meta"></p><p id="notice" role="status" aria-live="polite"></p>
+<p id="meta"></p><div id="timing"></div><p id="notice" role="status" aria-live="polite"></p>
 <div id="content" hidden>
 <section class="columns">
  <div class="panel">
@@ -65,11 +68,12 @@ dialog::backdrop{background:#050809d9}dialog .bar{margin-bottom:10px}
   <fieldset><legend>从已保存的单图重新排版</legend>
   <div class="bar"><label>图格长边 <select id="tile"><option>128</option><option>192</option><option selected>256</option><option>384</option><option>512</option><option>768</option></select> px</label>
    <label><input id="transpose" type="checkbox"> 交换横纵轴</label><label><input id="useStars" type="checkbox"> 仅收藏组合</label></div>
-  <div class="actions"><a id="originalGrid" class="btn" target="_blank" rel="noopener" hidden>查看原始 XY 整图</a><button id="makeGrid">保存整图</button><button id="makeDetail" disabled>保存同区域细节图</button></div>
+  <div class="actions"><div id="grids"></div><button id="makeGrid">保存整图</button><button id="makeDetail" disabled>保存同区域细节图</button></div>
   </fieldset>
-  <fieldset><legend>复测收藏组合 <small id="starCount"></small></legend>
+  <fieldset><legend>复测组合 <small id="starCount"></small></legend>
    <label>种子（多个用逗号或空格分隔）<input id="retestSeeds" type="text" autocomplete="off"></label>
-   <div class="actions"><button id="toNode">发送到工作流</button><button id="copy">复制复测配置</button></div>
+   <div class="actions"><button id="toNode">发送收藏到工作流</button><button id="copy">复制收藏配置</button>
+    <button id="excludeFailed" hidden title="保留已成功且没有失败记录的组合，独立窗口中复制配置">排除失败组合后复测</button></div>
    <textarea id="packet" aria-label="复测配置" readonly hidden></textarea>
   </fieldset>
   <details id="exports"><summary>已保存的对比图</summary><div id="saved"></div></details>
@@ -81,7 +85,7 @@ dialog::backdrop{background:#050809d9}dialog .bar{margin-bottom:10px}
  <span id="count" class="muted"></span></div><div id="cards"></div></section>
 </div>
 </main>
-<dialog id="light"><div class="bar"><h2 id="largeName"></h2><button id="sizeToggle">原始像素</button><a id="download" class="btn" download>下载 PNG</a><button id="closeLight">关闭</button></div><div id="largeBox"><img id="large" alt="单图原图"></div></dialog>
+<dialog id="light"><div class="bar"><h2 id="largeName"></h2><button id="sizeToggle">原始像素</button><a id="download" class="btn" download>带标签 PNG</a><a id="downloadOriginal" class="btn" download hidden>无标签原图</a><button id="closeLight">关闭</button></div><div id="largeBox"><img id="large" alt="单图原图"></div></dialog>
 <script>
 "use strict";
 const el = id => document.getElementById(id);
@@ -120,7 +124,7 @@ async function refresh(preferred) {
   for (const item of runs) option(el("runs"), item, item);
   if (!runs.length) {
     ++loadToken; ++viewToken; manifest = null; run = ""; el("content").hidden = true;
-    el("meta").textContent = ""; notify("没有已保存的测试记录。"); return;
+    el("meta").textContent = ""; el("timing").replaceChildren(); notify("没有已保存的测试记录。"); return;
   }
   if (preferred && !runs.includes(preferred)) {
     el("content").hidden = true; notify("找不到测试记录 " + preferred + "，可在列表中选择其他记录。", true);
@@ -129,12 +133,44 @@ async function refresh(preferred) {
   el("runs").value = preferred || runs[0];
   await load(el("runs").value);
 }
+function drawTiming(timing) {
+  const stats = el("timing");
+  stats.replaceChildren();
+  if (!timing) return;
+  for (const [prefix, title] of [["first", "首张"], ["regular", "后续"]]) {
+    const mean = timing[prefix + "_mean"], count = timing[prefix + "_count"];
+    if (!Number.isFinite(mean) || !count) continue;
+    const item = create("small", title + " " + count + " 张 · 平均 " + mean.toFixed(2) + " s");
+    item.title = "每次实际开跑的首张可能包含模型加载，组合排名仅统计后续成功采样。";
+    stats.append(item);
+  }
+  for (const [rank, title] of [["fastest", "最快"], ["slowest", "最慢"]]) {
+    const row = timing[rank];
+    if (Number.isFinite(row?.seconds)) {
+      stats.append(create("span", title + " · " + label(row) + " · " + row.seconds.toFixed(2) + " s",
+        rank === "fastest" ? "rank" : "rank slow"));
+    }
+  }
+}
+function successfulPairs() {
+  const failures = new Set(manifest.rows.filter(r => r.status === "error").map(r => key(pairOf(r))));
+  const successes = new Set(manifest.rows.filter(r => r.status === "ok").map(r => key(pairOf(r))));
+  return manifest.settings.pairs.filter(p => successes.has(key(p)) && !failures.has(key(p)));
+}
 async function load(id) {
   const token = ++loadToken; ++viewToken; el("content").hidden = true; notify("正在读取记录…");
   const data = await api(base + "/runs/" + encodeURIComponent(id));
   if (token !== loadToken) return;
   run = id; manifest = data; favorites = data.favorites; variants = data.variants;
-  el("originalGrid").href = currentBase() + "/grid"; el("originalGrid").hidden = !data.has_grid;
+  el("grids").replaceChildren();
+  const pages = data.grids ?? (data.has_grid ? ["grid.png"] : []);
+  pages.forEach((name, i) => {
+    const link = create("a", pages.length === 1 ? "查看原始 XY 整图" : "总图 " + (i + 1) + " / " + pages.length, "btn");
+    link.target = "_blank"; link.rel = "noopener";
+    link.href = currentBase() + "/grid" + (name === "grid.png" ? "" : "/" + encodeURIComponent(name));
+    el("grids").append(link);
+  });
+  drawTiming(data.timing);
   const url = new URL(location.href); url.searchParams.set("run", id); history.replaceState(null, "", url);
   crop = null; start = null; picking = false; el("search").value = ""; el("onlyStars").checked = false;
   el("useStars").checked = false; el("packet").hidden = true;
@@ -145,7 +181,10 @@ async function load(id) {
   el("retestSeeds").value = seeds.join(", ");
   const err = rows.filter(r => r.status === "error").length;
   const expected = (data.settings.pairs || []).length * seeds.length;
-  el("meta").textContent = "成功 " + success.length + " 张 · 失败 " + err + " 张" +
+  el("excludeFailed").hidden = !err;
+  el("excludeFailed").disabled = !err || !successfulPairs().length;
+  const status = {running:"运行中", stopped:"已停止", interrupted:"已中断", complete:"已完成", complete_with_errors:"部分失败", failed:"失败"};
+  el("meta").textContent = (status[data.status] || data.status || "记录") + " · 成功 " + success.length + " 张 · 失败 " + err + " 张" +
       (expected ? " · 计划 " + expected + " 张" : "") +
       (data.settings.steps != null ? " · " + data.settings.steps + " steps · CFG " + data.settings.cfg : "");
   aIndex = success[0] ?? -1; bIndex = success[1] ?? aIndex;
@@ -170,6 +209,9 @@ function drawCards() {
     let time = typeof row.seconds === "number" ? " · " + row.seconds.toFixed(2) + " s" : "";
     if (Number.isFinite(row.relative_speed)) time += " · " + row.relative_speed.toFixed(2) + "×";
     box.append(create("small", "Seed " + row.seed + time));
+    const rank = { fastest:"最快组合", slowest:"最慢组合", both:"并列" }[row.rank];
+    if (row.timing_class === "first") box.append(create("div", "首张 · 单独计时", "muted"));
+    else if (rank) box.append(create("div", rank, row.rank === "slowest" ? "rank slow" : "rank"));
     if (row.status === "ok") {
       const controls = create("div", undefined, "actions");
       const select = (text, title, fn) => {
@@ -184,7 +226,7 @@ function drawCards() {
     card.append(box); cards.append(card); total++;
   });
   el("cards").replaceChildren(cards); el("count").textContent = total + " 张";
-  el("starCount").textContent = favorites.length + " 组"; el("copy").disabled = !favorites.length;
+  el("starCount").textContent = "收藏 " + favorites.length + " 组"; el("copy").disabled = !favorites.length;
   el("toNode").disabled = !favorites.length;
 }
 async function toggleStar(row) {
@@ -201,6 +243,12 @@ function openLarge(index) {
   const row = manifest.rows[index];
   el("large").src = imageURL(index); el("largeName").textContent = label(row) + " · " + row.seed;
   el("download").href = imageURL(index); el("download").download = row.filename.split("/").pop();
+  const clean = el("downloadOriginal");
+  clean.hidden = !row.original_filename;
+  if (!clean.hidden) {
+    clean.href = imageURL(index) + "?original=1";
+    clean.download = row.original_filename.split("/").pop();
+  }
   el("large").classList.remove("native"); el("sizeToggle").textContent = "原始像素"; el("light").showModal();
 }
 async function choose(side, index) {
@@ -294,28 +342,45 @@ async function makeImage(detail) {
       pairs:el("useStars").checked ? favorites : null,crop:detail ? crop : null
     });
     if (run === id) {
-      variants.unshift(result.name); drawExports(); el("exports").open = true; notify("已保存到本次测试的 derived 文件夹。");
+      const pages = result.names ?? [result.name];
+      variants.unshift(...pages); drawExports(); el("exports").open = true;
+      notify("已保存 " + pages.length + " 页到本次测试的 derived 文件夹。");
     }
   } finally { creating = false; el("makeGrid").disabled = false; updateCrop(); }
 }
-function retestPacket() {
+function retestPacket(pairs = favorites) {
   const tokens = el("retestSeeds").value.trim().split(/[,，;；\s]+/).filter(Boolean);
   if (!tokens.length || tokens.some(s => !/^\d{1,20}$/.test(s) || BigInt(s) > 18446744073709551615n))
     throw new Error("种子须为 0 至 18446744073709551615 的整数。");
-  if (!favorites.length) throw new Error("请先收藏至少一个组合。");
-  return {run, pairs:favorites, seeds:[...new Set(tokens.map(s => BigInt(s).toString()))]};
+  if (!pairs.length) throw new Error("请先选择至少一个成功组合。");
+  return {run, pairs, seeds:[...new Set(tokens.map(s => BigInt(s).toString()))]};
 }
-async function copyPacket() {
-  const text = JSON.stringify(retestPacket());
+async function copyPacket(packet = retestPacket()) {
+  const text = JSON.stringify(packet);
   try { await navigator.clipboard.writeText(text); el("packet").hidden = true; notify("复测配置已复制。"); }
   catch { const area = el("packet"); area.value = text; area.hidden = false; area.focus(); area.select(); notify("复测配置已选中，按 Ctrl+C 复制。"); }
 }
-act(el("toNode"), () => {
-  const packet = retestPacket();
-  if (!window.opener || window.opener.closed) throw new Error("请从工作流节点打开查看器，或使用「复制复测配置」。");
-  window.opener.postMessage({type:"loulan-xy-favorites",...packet}, location.origin);
-  notify("已发送收藏组合和种子，请在工作流中确认并运行。");
-});
+function sendPacket(packet) {
+  if (!window.opener || window.opener.closed) return copyPacket(packet);
+  const requestId = String(performance.now());
+  const onReply = event => {
+    if (event.origin !== location.origin || event.source !== window.opener ||
+        event.data?.type !== "loulan-xy:received" || event.data.requestId !== requestId) return;
+    clearTimeout(timer);
+    window.removeEventListener("message", onReply);
+    if (run !== packet.run) return;
+    if (event.data.error) notify(event.data.error, true);
+    else notify("已向执行端发送 " + packet.pairs.length + " 组 × " + packet.seeds.length + " 个种子，请在画布确认后运行。");
+  };
+  window.addEventListener("message", onReply);
+  const timer = setTimeout(() => {
+    window.removeEventListener("message", onReply);
+    if (run === packet.run) notify("未收到执行端确认，请从执行端重新打开查看器。", true);
+  }, 3000);
+  window.opener.postMessage({type:"loulan-xy-favorites",requestId,...packet}, location.origin);
+}
+act(el("toNode"), () => sendPacket(retestPacket()));
+act(el("excludeFailed"), () => sendPacket(retestPacket(successfulPairs())));
 act(el("copy"), copyPacket); act(el("makeGrid"), () => makeImage(false)); act(el("makeDetail"), () => makeImage(true));
 act(el("closeLight"), () => el("light").close());
 act(el("sizeToggle"), () => { const native = el("large").classList.toggle("native"); el("sizeToggle").textContent = native ? "适应窗口" : "原始像素"; });

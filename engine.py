@@ -7,9 +7,11 @@ import hashlib
 import inspect
 import json
 import logging
+import math
 import os
 from pathlib import Path
 import re
+from statistics import fmean
 import time
 from uuid import uuid4
 
@@ -27,13 +29,14 @@ import folder_paths
 import nodes
 from server import PromptServer
 
-from .render import annotate_single, image_path, render_saved_grid
+from .render import annotate_single, image_path, plan_pages, render_saved_grids
 
 
 LOG = logging.getLogger(__name__)
 IDEOGRAM46_SCHEDULER = "ideogram_4.6"
 CSV_FIELDS = ("row", "column", "sampler", "scheduler", "seed", "status", "seconds", "relative_speed",
-              "relative_time", "width", "height", "filename", "error")
+              "relative_time", "width", "height", "filename", "error", "timing_class", "rank",
+              "original_filename")
 
 
 def _now():
@@ -70,7 +73,7 @@ def _checkpoint(directory, manifest, ordered_keys, records):
     manifest["updated"] = _now()
     written = sum(r["status"] == "ok" for r in manifest["rows"])
     manifest["counts"] = {"total": len(ordered_keys), "ok": written,
-                          "error": len(manifest["rows"]) - written}
+                          "error": sum(r["status"] == "error" for r in manifest["rows"])}
     with _atomic_output(directory / "results.csv") as tmp:
         with tmp.open("w", encoding="utf-8-sig", newline="") as fp:
             writer = csv.DictWriter(fp, fieldnames=CSV_FIELDS, extrasaction="ignore")
@@ -129,6 +132,7 @@ def _select_run(root, session, signature, resume):
                     except (ValueError, UnicodeError):
                         continue
                     if (isinstance(data, dict) and data.get("id") == directory.name
+                            and isinstance(data.get("rows"), list)
                             and data.get("signature") == signature and data.get("session") == session):
                         yield directory, data
                         return
@@ -137,7 +141,6 @@ def _select_run(root, session, signature, resume):
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     directory = root / (prefix + stamp + "-" + uuid4().hex[:8])
     directory.mkdir()
-    (directory / "images").mkdir()
     with _run_lock(directory):
         yield directory, None
 
@@ -156,6 +159,7 @@ def _filename(sampler, scheduler, seed, row, column):
 def _healthy(directory, row):
     try:
         if (row["status"] != "ok" or row["width"] <= 0 or row["height"] <= 0
+                or not math.isfinite(row["seconds"]) or row["seconds"] < 0
                 or row["filename"] != _filename(row["sampler"], row["scheduler"], row["seed"],
                                                 row["row"], row["column"])):
             return False
@@ -166,6 +170,87 @@ def _healthy(directory, row):
         return _sha256(path) == row["sha256"]
     except (TypeError, KeyError, ValueError, OSError):
         return False
+
+
+def _output_folder(directory, name):
+    folder = directory / name
+    if folder.resolve() != directory.resolve() / name:
+        raise ValueError(f"Invalid XY output folder: {name}")
+    folder.mkdir(exist_ok=True)
+    return folder
+
+
+def _clear_grids(directory):
+    # Never expose an old overview as the result of an interrupted repair.
+    (directory / "grid.png").unlink(missing_ok=True)
+    for path in directory.glob("grid-*.png"):
+        if re.fullmatch(r"grid-[0-9]{3,}\.png", path.name):
+            path.unlink(missing_ok=True)
+
+
+def _valid_original(directory, row):
+    if not row.get("original_filename") or not row.get("original_sha256"):
+        return False
+    expected = "originals/" + Path(row["filename"]).name
+    path = directory / expected
+    try:
+        return (row["original_filename"] == expected and path.is_file()
+                and path.resolve() == directory.resolve() / expected
+                and _sha256(path) == row["original_sha256"])
+    except OSError:
+        return False
+
+
+def _restore_records(directory, rows, coordinates):
+    records = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        key = row.get("sampler"), row.get("scheduler"), str(row.get("seed"))
+        if not all(isinstance(item, str) for item in key) or key not in coordinates:
+            continue
+        r, c = coordinates[key]
+        if (row.get("row"), row.get("column")) == (r, c) and _healthy(directory, row):
+            row.setdefault("timing_class", "legacy")
+            row["rank"] = ""
+            if not _valid_original(directory, row):
+                row.update(original_filename="", original_sha256="")
+            records[key] = row
+        else:
+            # Preserve existing gallery indices while clearing stale success counts.
+            records[key] = {"sampler": key[0], "scheduler": key[1], "seed": key[2],
+                            "row": r, "column": c, "status": "pending", "filename": ""}
+    return records
+
+
+def _timing(rows):
+    """Separate each invocation's first sample from steady-state measurements."""
+    first, regular = [], []
+    by_pair = {}
+    for row in rows:
+        row["rank"] = ""
+        if row["status"] != "ok":
+            continue
+        if row.get("timing_class") == "first":
+            first.append(row["seconds"])
+        elif row.get("timing_class") == "regular":
+            regular.append(row["seconds"])
+            key = row["sampler"], row["scheduler"]
+            by_pair.setdefault(key, []).append(row["seconds"])
+    result = {"first_count": len(first), "first_mean": fmean(first) if first else None,
+              "regular_count": len(regular), "regular_mean": fmean(regular) if regular else None,
+              "fastest": None, "slowest": None}
+    if len(by_pair) >= 2:
+        means = {key: fmean(times) for key, times in by_pair.items()}
+        for label, bound in (("fastest", min), ("slowest", max)):
+            key = bound(means, key=means.get)
+            result[label] = {"sampler": key[0], "scheduler": key[1], "seconds": means[key]}
+            for row in rows:
+                pair = row["sampler"], row["scheduler"]
+                if (row["status"] == "ok" and row.get("timing_class") == "regular"
+                        and means[pair] == means[key]):
+                    row["rank"] = "both" if row["rank"] else label
+    return result
 
 
 def _png_info(prompt, extra_pnginfo, cell):
@@ -255,12 +340,21 @@ def _set_relative(row, reference):
     row["relative_time"] = seconds / reference if reference and seconds else None
 
 
-def _save_cell(directory, original, row, signature, prompt, extra_pnginfo):
-    with annotate_single(original, row) as annotated:
-        path = image_path(directory, row)
-        info = _png_info(prompt, extra_pnginfo, {**row, "signature": signature, "sha256": None})
-        _write_png(annotated, path, info)
-    row["sha256"] = _sha256(path)
+def _save_cell(directory, original, row, signature, prompt, extra_pnginfo, *,
+               save_originals=False, annotate=True):
+    if save_originals:
+        row["original_filename"] = "originals/" + Path(row["filename"]).name
+    info = _png_info(prompt, extra_pnginfo, {**row, "signature": signature, "sha256": None,
+                                             "original_sha256": None})
+    if annotate:
+        with annotate_single(original, row) as annotated:
+            path = image_path(directory, row)
+            _write_png(annotated, path, info)
+        row["sha256"] = _sha256(path)
+    if save_originals:
+        path = directory / row["original_filename"]
+        _write_png(original, path, info)
+        row["original_sha256"] = _sha256(path)
 
 
 def _publish_cell(run_id, index, total, sampler, scheduler):
@@ -280,8 +374,8 @@ def _publish_cell(run_id, index, total, sampler, scheduler):
 
 def run_matrix(*, pairs, seeds, model, positive, negative, latent, vae, steps, cfg,
                denoise, session, resume, identity, prompt, extra_pnginfo, transpose,
-               tile_size, baseline, paired):
-    """Return the saved overview as a single Comfy IMAGE and its stable run ID."""
+               tile_size, baseline, paired, save_originals=False, page_names=None):
+    """Save every grid page and return the first as a single Comfy IMAGE."""
     pairs = list(dict.fromkeys(tuple(pair) for pair in pairs))
     seeds = list(dict.fromkeys(str(int(s)) for s in seeds))
     baseline = tuple(baseline) if baseline else None
@@ -304,6 +398,10 @@ def run_matrix(*, pairs, seeds, model, positive, negative, latent, vae, steps, c
     settings = {"pairs": [list(pair) for pair in pairs], "seeds": seeds, "steps": steps,
                 "cfg": cfg, "denoise": denoise, "paired": bool(paired),
                 "baseline": list(baseline) if baseline else None}
+    page_count = len(plan_pages(settings, transpose=transpose, tile_size=tile_size))
+    if resume and identity is None:
+        LOG.warning("Loulan XY: input identity unavailable. Starting a new test instead of reusing images.")
+        resume = False
     signature = _digest({"format": 2, "identity": identity, "settings": settings})
     root = Path(folder_paths.get_output_directory()) / "loulan-xy"
     keys = [(s, t, seed) for seed in seeds for s, t in pairs]
@@ -324,14 +422,22 @@ def run_matrix(*, pairs, seeds, model, positive, negative, latent, vae, steps, c
             manifest = {"version": 2, "id": directory.name, "session": session,
                         "created": _now(), "settings": settings, "signature": signature,
                         "baseline": settings["baseline"], "rows": []}
-        records = {(r["sampler"], r["scheduler"], str(r["seed"])): r for r in manifest["rows"]}
+        records = _restore_records(directory, manifest["rows"], coordinates)
         manifest.pop("message", None)
-        manifest.update(status="running", grid="grid.png", transpose=bool(transpose), tile_size=tile_size)
+        manifest.pop("timing", None)
+        manifest.update(status="running", grid="grid.png", grids=[], page_count=page_count,
+                        transpose=bool(transpose), tile_size=tile_size, save_originals=bool(save_originals),
+                        resumable=identity is not None)
         reference_times = {}
         total = len(keys)
         progress = comfy.utils.ProgressBar(total)
         last_event = 0.0
+        first_sample = True
         try:
+            _clear_grids(directory)
+            _output_folder(directory, "images")
+            if save_originals:
+                _output_folder(directory, "originals")
             _checkpoint(directory, manifest, keys, records)
             for index, key in enumerate(keys, start=1):
                 mm.throw_exception_if_processing_interrupted()
@@ -342,23 +448,28 @@ def run_matrix(*, pairs, seeds, model, positive, negative, latent, vae, steps, c
                     last_event = now
                 previous = records.get(key)
                 LOG.info("Loulan XY %d/%d: %s / %s, seed %s", index, total, sampler, scheduler, seed)
-                if previous and _healthy(directory, previous):
+                if previous and previous["status"] == "ok":
                     if key[:2] == baseline:
                         reference_times[seed] = previous["seconds"]
                     old_ratio = previous.get("relative_speed")
                     _set_relative(previous, reference_times.get(seed))
-                    if old_ratio != previous["relative_speed"]:
+                    update_label = old_ratio != previous["relative_speed"]
+                    need_original = save_originals and not previous.get("original_filename")
+                    if update_label or need_original:
                         with Image.open(image_path(directory, previous)) as annotated:
                             original = annotated.crop((0, 0, previous["width"], previous["height"]))
                         with original:
-                            _save_cell(directory, original, previous, signature, prompt, extra_pnginfo)
+                            _save_cell(directory, original, previous, signature, prompt, extra_pnginfo,
+                                       save_originals=need_original, annotate=update_label)
                         _checkpoint(directory, manifest, keys, records)
                     progress.update_absolute(index, total)
                     continue
                 r, c = coordinates[key]
                 row = {"row": r, "column": c, "sampler": sampler, "scheduler": scheduler, "seed": seed,
                        "status": "error", "seconds": None, "width": 0, "height": 0,
-                       "filename": "", "relative_time": None, "relative_speed": None}
+                       "filename": "", "original_filename": "", "relative_time": None, "relative_speed": None,
+                       "timing_class": "first" if first_sample else "regular", "rank": ""}
+                first_sample = False
                 try:
                     original, seconds = _sample_one(model, positive, negative, latent, vae,
                                                     sampler, scheduler, seed, steps, cfg, denoise)
@@ -378,23 +489,47 @@ def run_matrix(*, pairs, seeds, model, positive, negative, latent, vae, steps, c
                         if key[:2] == baseline:
                             reference_times[seed] = seconds
                         _set_relative(row, reference_times.get(seed))
-                        _save_cell(directory, original, row, signature, prompt, extra_pnginfo)
+                        _save_cell(directory, original, row, signature, prompt, extra_pnginfo,
+                                   save_originals=save_originals)
                 records[key] = row
                 _checkpoint(directory, manifest, keys, records)
                 progress.update_absolute(index, total)
             mm.throw_exception_if_processing_interrupted()
-            with render_saved_grid(directory, manifest, transpose=transpose, tile_size=tile_size,
-                                   check_cancel=mm.throw_exception_if_processing_interrupted) as grid:
-                _write_png(grid, directory / "grid.png", _png_info(prompt, extra_pnginfo,
-                           {"run": directory.name, "signature": signature, "settings": settings}))
-                mm.throw_exception_if_processing_interrupted()
-                tensor = torch.from_numpy(np.array(grid)).to(torch.float32).div_(255).unsqueeze(0)
+            if not manifest["counts"]["ok"]:
+                failure = manifest["rows"][0]
+                manifest["status"] = "failed"
+                raise RuntimeError(f"Loulan XY 全部 {total} 个组合均失败。"
+                                   f"首个错误 {failure['sampler']} / {failure['scheduler']}：{failure['error']}。"
+                                   f"详情见 {directory.name}/results.csv")
+            manifest["timing"] = _timing(manifest["rows"])
+            pages = render_saved_grids(directory, manifest, transpose=transpose, tile_size=tile_size,
+                                       check_cancel=mm.throw_exception_if_processing_interrupted)
+            for number, grid in enumerate(pages, 1):
+                name = "grid.png" if number == 1 else f"grid-{number:03d}.png"
+                with grid:
+                    info = _png_info(prompt, extra_pnginfo, {"run": directory.name, "signature": signature,
+                                     "settings": settings, "page": number, "page_count": page_count})
+                    _write_png(grid, directory / name, info)
+                    mm.throw_exception_if_processing_interrupted()
+                    if number == 1:
+                        tensor = torch.from_numpy(np.array(grid)).to(torch.float32).div_(255).unsqueeze(0)
+                manifest["grids"].append(name)
             manifest["status"] = ("complete_with_errors" if manifest["counts"]["error"] else "complete")
             _checkpoint(directory, manifest, keys, records)
+            if page_names is not None:
+                page_names.extend(manifest["grids"])
             return tensor, directory.name
         except BaseException as exc:
-            manifest["status"] = "interrupted" if isinstance(exc, (KeyboardInterrupt, mm.InterruptProcessingException)) else "stopped"
+            if manifest["status"] != "failed":
+                interrupted = isinstance(exc, (KeyboardInterrupt, mm.InterruptProcessingException))
+                manifest["status"] = "interrupted" if interrupted else "stopped"
+            manifest["grids"] = []
+            manifest["timing"] = _timing(list(records.values()))
             manifest["message"] = str(exc)[:1800]
+            try:
+                _clear_grids(directory)
+            except OSError:
+                LOG.exception("Loulan XY could not remove incomplete grid pages.")
             try:
                 _checkpoint(directory, manifest, keys, records)
             except OSError:

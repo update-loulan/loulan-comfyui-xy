@@ -241,8 +241,8 @@
         664
       ],
       "size": [
-        312,
-        572
+        355,
+        628
       ],
       "flags": {},
       "order": 4,
@@ -330,6 +330,7 @@
         "simple",
         "",
         "",
+        false,
         ""
       ],
       "widgets_values_named": {
@@ -354,6 +355,7 @@
         "baseline_scheduler": "simple",
         "favorites": "",
         "seeds": "",
+        "save_originals": false,
         "loulan_xy_controls": ""
       }
     },
@@ -365,8 +367,8 @@
         40
       ],
       "size": [
-        312,
-        572
+        355,
+        628
       ],
       "flags": {},
       "order": 7,
@@ -451,6 +453,7 @@
         "simple",
         "",
         "",
+        false,
         ""
       ],
       "widgets_values_named": {
@@ -474,6 +477,7 @@
         "baseline_scheduler": "simple",
         "favorites": "",
         "seeds": "",
+        "save_originals": false,
         "loulan_xy_controls": ""
       }
     }

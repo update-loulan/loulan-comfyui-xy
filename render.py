@@ -57,6 +57,8 @@ def format_time(row):
     ratio = row.get("relative_speed")
     if ratio is not None:
         value += f"  ·  {ratio:.2f}×"
+    if row.get("timing_class") == "first":
+        value += "  ·  First"
     return value
 
 
@@ -130,50 +132,85 @@ def _cell_text(draw, box, text, color, font_size, background=None, cache=None):
                   font=font, anchor="mm", fill=color)
 
 
+def _dimensions(nx, ny, side, aspect):
+    width = max(8, int(side * min(1., aspect)))
+    height = max(8, int(side * min(1., 1. / aspect)))
+    # Very tall images still need a legible column for names and timing.
+    cw = max(width, min(side, 100))
+    footer = max(20, min(70, int(cw * .29)))
+    head, left = max(28, min(84, cw // 3)), max(54, min(172, cw))
+    return (cw, height, footer, head, left,
+            left + nx * (cw + 2) + 2, SETTINGS_HEIGHT + head + ny * (height + footer + 2) + 2)
+
+
+def _fits(dimensions):
+    w, h = dimensions[-2:]
+    return w * h <= MAX_GRID_PIXELS and max(w, h) <= MAX_GRID_SIDE
+
+
 def _geometry(nx, ny, requested, aspect):
-    def dimensions(side):
-        width = max(8, int(side * min(1., aspect)))
-        height = max(8, int(side * min(1., 1. / aspect)))
-        # Very tall images still need a legible column for names and timing.
-        cw = max(width, min(side, 100))
-        footer = max(20, min(70, int(cw * .29)))
-        head, left = max(28, min(84, cw // 3)), max(54, min(172, cw))
-        return (cw, height, footer, head, left,
-                left + nx * (cw + 2) + 2, SETTINGS_HEIGHT + head + ny * (height + footer + 2) + 2)
     low, high = 8, max(8, min(4096, int(requested)))
     while low < high:
         mid = (low + high + 1) // 2
-        w, h = dimensions(mid)[-2:]
-        if w * h <= MAX_GRID_PIXELS and max(w, h) <= MAX_GRID_SIDE:
+        if _fits(_dimensions(nx, ny, mid, aspect)):
             low = mid
         else:
             high = mid - 1
-    result = dimensions(low)
-    w, h = result[-2:]
-    if w * h > MAX_GRID_PIXELS or max(w, h) > MAX_GRID_SIDE:
-        raise ValueError("This layout exceeds the grid size budget. Select fewer pairs or seeds in the viewer.")
+    result = _dimensions(nx, ny, low, aspect)
+    if not _fits(result):
+        raise ValueError("Grid size budget too small for even the minimum tile size.")
     return result
 
 
-def render_saved_grid(directory: Path, manifest: dict, *, transpose=False, tile_size=256,
-                      crop=None, pairs=None, check_cancel=None):
-    settings = manifest["settings"]
+def plan_pages(settings, *, transpose=False, tile_size=256, pairs=None):
+    """Plan before sampling. A square bounds both dimensions of every image or crop."""
     planned = list(dict.fromkeys(tuple(p) for p in settings["pairs"]))
     if pairs is not None:
         selected = {tuple(p) for p in pairs}
         planned = [p for p in planned if p in selected]
-    if not planned:
-        raise ValueError("The selected grid has no sampler/scheduler pairs.")
     seeds = list(dict.fromkeys(str(s) for s in settings["seeds"]))
+    if not planned or not seeds:
+        raise ValueError("The selected grid needs at least one pair and one seed.")
     use_pairs = settings.get("paired", False) or len(seeds) > 1
     if use_pairs:
         xs, ys = planned, seeds
-        xlabels = [f"{s}\n{t}" for s, t in xs]
-        ylabels = [f"Seed\n{s}" for s in ys]
     else:
         xs = list(dict.fromkeys(s for s, _ in planned))
         ys = list(dict.fromkeys(t for _, t in planned))
-        xlabels, ylabels = xs, ys
+    nx, ny = (len(ys), len(xs)) if transpose else (len(xs), len(ys))
+    # Prefer another page over shrinking an entire test to unreadable tiles.
+    minimum = min(128, max(8, int(tile_size)))
+    while not _fits(layout := _dimensions(nx, ny, minimum, 1.)):
+        if nx == ny == 1:
+            raise ValueError("Grid size budget too small for a single tile.")
+        if (layout[-2] >= layout[-1] and nx > 1) or ny == 1:
+            nx = (nx + 1) // 2
+        else:
+            ny = (ny + 1) // 2
+    if transpose:
+        nx, ny = ny, nx
+    pages = []
+    selected = set(planned)
+    for y in range(0, len(ys), ny):
+        for x in range(0, len(xs), nx):
+            cols, rows = xs[x:x + nx], ys[y:y + ny]
+            if use_pairs or any((s, t) in selected for s in cols for t in rows):
+                pages.append((cols, rows))
+    return pages
+
+
+def render_saved_grid(directory: Path, manifest: dict, **options):
+    """Single-page entry point retained for existing callers."""
+    return next(render_saved_grids(directory, manifest, **options))
+
+
+def render_saved_grids(directory: Path, manifest: dict, *, transpose=False, tile_size=256,
+                       crop=None, pairs=None, check_cancel=None):
+    settings = manifest["settings"]
+    pages = plan_pages(settings, transpose=transpose, tile_size=tile_size, pairs=pairs)
+    selected = {tuple(pair) for pair in settings["pairs"]}
+    if pairs is not None:
+        selected.intersection_update(tuple(pair) for pair in pairs)
 
     rows = {(r["sampler"], r["scheduler"], str(r["seed"])): r for r in manifest["rows"]}
     ok = next((r for r in manifest["rows"] if r["status"] == "ok"), None)
@@ -181,6 +218,21 @@ def render_saved_grid(directory: Path, manifest: dict, *, transpose=False, tile_
     if ok:
         l, t, r, b = _crop_box(ok["width"], ok["height"], crop)
         aspect = (r - l) / (b - t)
+    for i, (xs, ys) in enumerate(pages, 1):
+        yield _render_page(directory, settings, rows, selected, xs, ys, i, len(pages),
+                           aspect, transpose, tile_size, crop, check_cancel)
+
+
+def _render_page(directory, settings, rows, selected, xs, ys, page, count,
+                 aspect, transpose, tile_size, crop, check_cancel):
+    use_pairs = settings.get("paired", False) or len(settings["seeds"]) > 1
+    if use_pairs:
+        seeds = ys
+        xlabels = [f"{s}\n{t}" for s, t in xs]
+        ylabels = [f"Seed\n{s}" for s in ys]
+    else:
+        seeds = [str(settings["seeds"][0])]
+        xlabels, ylabels = xs, ys
     if transpose:
         xlabels, ylabels = ylabels, xlabels
     cw, ph, foot, head, left, gw, gh = _geometry(len(xlabels), len(ylabels), tile_size, aspect)
@@ -193,6 +245,8 @@ def render_saved_grid(directory: Path, manifest: dict, *, transpose=False, tile_
                   f"Seeds ({len(seeds)}) " + ", ".join(seeds[:3]) + ("…" if len(seeds) > 3 else ""))
     header = "   ·   ".join([seed_label, *(f"{label} {settings.get(key, '—')}"
                             for key, label in (("steps", "Steps"), ("cfg", "CFG"), ("denoise", "Denoise")))])
+    if count > 1:
+        header = f"Page {page}/{count}   ·   " + header
     draw.rectangle((0, 0, gw - 1, SETTINGS_HEIGHT - 2), fill=PANEL)
     header_width = min(gw, int(draw.textlength(header, font=_font(17))) + 32)
     _cell_text(draw, (0, 0, header_width, SETTINGS_HEIGHT - 2), header, TEXT, 17)
@@ -203,7 +257,6 @@ def render_saved_grid(directory: Path, manifest: dict, *, transpose=False, tile_
     for i, label in enumerate(ylabels):
         _cell_text(draw, (0, first_row_y + i * (ph + foot + 2), left - 3, ph + foot),
                    label, ACCENT, min(16, font_size), cache=cache)
-    selected = set(planned)
     for yi, yvalue in enumerate(ys):
         for xi, xvalue in enumerate(xs):
             if check_cancel is not None:
@@ -236,5 +289,9 @@ def render_saved_grid(directory: Path, manifest: dict, *, transpose=False, tile_
                     message += "\n" + (reason if len(reason) <= 84 else reason[:83] + "…")
                 _cell_text(draw, (dx, dy, cw, ph), message, ERROR, font_size, PANEL, cache)
             caption = f"{sampler} / {scheduler}\n{format_time(row)}"
-            _cell_text(draw, (dx, dy + ph, cw, foot), caption, DIM, font_size, PANEL, cache)
+            rank = row.get("rank")
+            if rank:
+                caption += "  ·  " + ("Tied" if rank == "both" else rank.title())
+            color = {"fastest": ACCENT, "slowest": "#ffcb8b"}.get(rank, DIM)
+            _cell_text(draw, (dx, dy + ph, cw, foot), caption, color, font_size, PANEL, cache)
     return grid

@@ -1,0 +1,585 @@
+{
+  "id": "5168f5ca-8144-47a1-a7b4-4b1f599dda99",
+  "revision": 0,
+  "last_node_id": 9,
+  "last_link_id": 8,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "UNETLoader",
+      "pos": [
+        45,
+        55
+      ],
+      "size": [
+        312,
+        82
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UNETLoader"
+      },
+      "widgets_values": [
+        "anima-base-v1.0.safetensors",
+        "default"
+      ],
+      "widgets_values_named": {
+        "unet_name": "anima-base-v1.0.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    {
+      "id": 2,
+      "type": "CLIPLoader",
+      "pos": [
+        45,
+        230
+      ],
+      "size": [
+        312,
+        106
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            1,
+            2
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPLoader"
+      },
+      "widgets_values": [
+        "qwen_3_06b_base.safetensors",
+        "stable_diffusion",
+        "default"
+      ],
+      "widgets_values_named": {
+        "clip_name": "qwen_3_06b_base.safetensors",
+        "type": "stable_diffusion",
+        "device": "default"
+      }
+    },
+    {
+      "id": 3,
+      "type": "VAELoader",
+      "pos": [
+        45,
+        435
+      ],
+      "size": [
+        312,
+        58
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            7
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAELoader"
+      },
+      "widgets_values": [
+        "qwen_image_vae.safetensors"
+      ],
+      "widgets_values_named": {
+        "vae_name": "qwen_image_vae.safetensors"
+      }
+    },
+    {
+      "id": 4,
+      "type": "CLIPTextEncode",
+      "pos": [
+        430,
+        178
+      ],
+      "size": [
+        390,
+        162
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "title": "正向提示词",
+      "properties": {
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+        "A cobalt blue ceramic teapot with a white peony pattern, sunlight on a wooden table."
+      ],
+      "widgets_values_named": {
+        "text": "A cobalt blue ceramic teapot with a white peony pattern, sunlight on a wooden table."
+      }
+    },
+    {
+      "id": 5,
+      "type": "CLIPTextEncode",
+      "pos": [
+        430,
+        416
+      ],
+      "size": [
+        390,
+        142
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            5
+          ]
+        }
+      ],
+      "title": "负向提示词",
+      "properties": {
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+        "blurry"
+      ],
+      "widgets_values_named": {
+        "text": "blurry"
+      }
+    },
+    {
+      "id": 6,
+      "type": "EmptyLatentImage",
+      "pos": [
+        45,
+        636
+      ],
+      "size": [
+        312,
+        106
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            6
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "EmptyLatentImage"
+      },
+      "widgets_values": [
+        512,
+        512,
+        1
+      ],
+      "widgets_values_named": {
+        "width": 512,
+        "height": 512,
+        "batch_size": 1
+      }
+    },
+    {
+      "id": 7,
+      "type": "LoulanXYSampler",
+      "pos": [
+        915,
+        55
+      ],
+      "size": [
+        382,
+        665
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "other_axis",
+          "shape": 7,
+          "type": "LOULAN_SCHEDULERS",
+          "link": null
+        },
+        {
+          "name": "model",
+          "shape": 7,
+          "type": "MODEL",
+          "link": null
+        },
+        {
+          "name": "positive",
+          "shape": 7,
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "negative",
+          "shape": 7,
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "latent",
+          "shape": 7,
+          "type": "LATENT",
+          "link": null
+        },
+        {
+          "name": "vae",
+          "shape": 7,
+          "type": "VAE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "采样器列表",
+          "type": "LOULAN_SAMPLERS",
+          "links": [
+            8
+          ]
+        },
+        {
+          "name": "XY 总图",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "结果目录名",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "X · 采样器列表",
+      "properties": {
+        "Node name for S&R": "LoulanXYSampler"
+      },
+      "widgets_values": [
+        "selection",
+        [
+          "euler",
+          "heun"
+        ],
+        "simple",
+        42,
+        "fixed",
+        18,
+        4,
+        1,
+        "anima-pairs",
+        false,
+        320,
+        false,
+        false,
+        "euler",
+        "simple",
+        "",
+        "",
+        false,
+        ""
+      ],
+      "widgets_values_named": {
+        "mode": "selection",
+        "selection": [
+          "euler",
+          "heun"
+        ],
+        "fixed": "simple",
+        "seed": 42,
+        "control_after_generate": "fixed",
+        "steps": 18,
+        "cfg": 4,
+        "denoise": 1,
+        "session": "anima-pairs",
+        "resume": false,
+        "tile_size": 320,
+        "transpose": false,
+        "use_baseline": false,
+        "baseline_sampler": "euler",
+        "baseline_scheduler": "simple",
+        "favorites": "",
+        "seeds": "",
+        "save_originals": false,
+        "loulan_xy_controls": ""
+      }
+    },
+    {
+      "id": 8,
+      "type": "LoulanXYScheduler",
+      "pos": [
+        1390,
+        176
+      ],
+      "size": [
+        402,
+        745
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "other_axis",
+          "shape": 7,
+          "type": "LOULAN_SAMPLERS",
+          "link": 8
+        },
+        {
+          "name": "model",
+          "shape": 7,
+          "type": "MODEL",
+          "link": 3
+        },
+        {
+          "name": "positive",
+          "shape": 7,
+          "type": "CONDITIONING",
+          "link": 4
+        },
+        {
+          "name": "negative",
+          "shape": 7,
+          "type": "CONDITIONING",
+          "link": 5
+        },
+        {
+          "name": "latent",
+          "shape": 7,
+          "type": "LATENT",
+          "link": 6
+        },
+        {
+          "name": "vae",
+          "shape": 7,
+          "type": "VAE",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "调度器列表",
+          "type": "LOULAN_SCHEDULERS",
+          "links": null
+        },
+        {
+          "name": "XY 总图",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "结果目录名",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "Y · 收藏配对复测",
+      "properties": {
+        "Node name for S&R": "LoulanXYScheduler"
+      },
+      "widgets_values": [
+        "test",
+        [
+          "simple",
+          "karras"
+        ],
+        "euler",
+        42,
+        "fixed",
+        18,
+        4,
+        1,
+        "anima-pairs",
+        false,
+        320,
+        false,
+        false,
+        "euler",
+        "simple",
+        "[[\"euler\",\"simple\"],[\"heun\",\"karras\"]]",
+        "42, 43",
+        true,
+        ""
+      ],
+      "widgets_values_named": {
+        "mode": "test",
+        "selection": [
+          "simple",
+          "karras"
+        ],
+        "fixed": "euler",
+        "seed": 42,
+        "control_after_generate": "fixed",
+        "steps": 18,
+        "cfg": 4,
+        "denoise": 1,
+        "session": "anima-pairs",
+        "resume": false,
+        "tile_size": 320,
+        "transpose": false,
+        "use_baseline": false,
+        "baseline_sampler": "euler",
+        "baseline_scheduler": "simple",
+        "favorites": "[[\"euler\",\"simple\"],[\"heun\",\"karras\"]]",
+        "seeds": "42, 43",
+        "save_originals": true,
+        "loulan_xy_controls": ""
+      }
+    },
+    {
+      "id": 9,
+      "type": "Note",
+      "pos": [
+        430,
+        666
+      ],
+      "size": [
+        390,
+        231
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "两组配对 × 两个种子",
+      "properties": {},
+      "widgets_values": [
+        "执行端已填入 Euler / simple 和 Heun / karras。每组分别使用种子 42 和 43，共 4 张。\n\n运行后点「查看结果」。无标签原图在 originals 文件夹中。\n\n要比较全部交叉组合，点「退出收藏复测」后检查张数。"
+      ],
+      "color": "#432",
+      "bgcolor": "#653"
+    }
+  ],
+  "links": [
+    [
+      1,
+      2,
+      0,
+      4,
+      0,
+      "CLIP"
+    ],
+    [
+      2,
+      2,
+      0,
+      5,
+      0,
+      "CLIP"
+    ],
+    [
+      3,
+      1,
+      0,
+      8,
+      1,
+      "MODEL"
+    ],
+    [
+      4,
+      4,
+      0,
+      8,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      5,
+      5,
+      0,
+      8,
+      3,
+      "CONDITIONING"
+    ],
+    [
+      6,
+      6,
+      0,
+      8,
+      4,
+      "LATENT"
+    ],
+    [
+      7,
+      3,
+      0,
+      8,
+      5,
+      "VAE"
+    ],
+    [
+      8,
+      7,
+      0,
+      8,
+      0,
+      "LOULAN_SAMPLERS"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.71,
+      "offset": [
+        76,
+        123
+      ]
+    }
+  },
+  "version": 0.4
+}

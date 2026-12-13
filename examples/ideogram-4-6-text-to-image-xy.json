@@ -50,11 +50,11 @@
         "Node name for S&R": "UNETLoader"
       },
       "widgets_values": [
-        "ideogram_4.6_bf16.safetensors",
+        "Ideogram-4.6-dev_transformer_bf16.safetensors",
         "default"
       ],
       "widgets_values_named": {
-        "unet_name": "ideogram_4.6_bf16.safetensors",
+        "unet_name": "Ideogram-4.6-dev_transformer_bf16.safetensors",
         "weight_dtype": "default"
       }
     },
@@ -461,7 +461,7 @@
       ],
       "size": [
         355,
-        580
+        628
       ],
       "flags": {},
       "order": 9,
@@ -547,6 +547,7 @@
         "ideogram_4.6",
         "",
         "",
+        false,
         ""
       ],
       "widgets_values_named": {
@@ -570,6 +571,7 @@
         "baseline_scheduler": "ideogram_4.6",
         "favorites": "",
         "seeds": "",
+        "save_originals": false,
         "loulan_xy_controls": ""
       }
     },
@@ -582,7 +584,7 @@
       ],
       "size": [
         400,
-        600
+        628
       ],
       "flags": {},
       "order": 10,
@@ -666,6 +668,7 @@
         "ideogram_4.6",
         "",
         "",
+        false,
         ""
       ],
       "widgets_values_named": {
@@ -689,6 +692,7 @@
         "baseline_scheduler": "ideogram_4.6",
         "favorites": "",
         "seeds": "",
+        "save_originals": false,
         "loulan_xy_controls": ""
       }
     },

@@ -125,7 +125,7 @@ function preview(node) {
     description = `${samplers.length} 采样器 × ${schedulers.length} 调度器`;
   }
   if (count === 0) return "0 张 · 请至少选择一个采样器和一个调度器";
-  if (value(node, "use_baseline") && !containsBaseline) {
+  if (!favorites.length && value(node, "use_baseline") && !containsBaseline) {
     count++;
     description += " + 1 基准";
   }
@@ -166,6 +166,9 @@ function styling() {
     .loulan-xy-dialog[open] { display:grid; gap:10px }
     .loulan-xy-dialog header { display:flex; align-items:center; justify-content:space-between; gap:10px }
     .loulan-xy-dialog header strong { font-size:16px }
+    .loulan-xy-dialog .loulan-presets { padding-block:8px; border-block:1px solid #80808050 }
+    .loulan-presets select { min-width:120px; max-width:240px; flex:1 }
+    .loulan-xy-dialog output { overflow-wrap:anywhere }
     .loulan-xy-dialog input[type=search] { flex:1; min-width:80px }
     .loulan-xy-dialog textarea { min-height:80px; width:100%; box-sizing:border-box }
     .loulan-xy-dialog .loulan-xy-list { overflow:auto; max-height:43vh; min-height:60px; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr)); align-content:start }
@@ -174,6 +177,80 @@ function styling() {
     .loulan-xy-dialog input[type=checkbox] { accent-color:#6698e3 }
   `;
   document.head.append(style);
+}
+
+function presetControls(node, render) {
+  const axis = typeOf(node) === SAMPLER ? "采样器" : "调度器";
+  const key = JSON.stringify(["loulan-xy.selections.v1", api.user ?? "default", typeOf(node)]);
+  const section = element("div");
+  section.className = "loulan-xy-tools loulan-presets";
+  const list = element("select");
+  list.setAttribute("aria-label", axis + "预设");
+  const title = element("input");
+  title.type = "search";
+  title.placeholder = "新预设名称";
+  title.maxLength = 80;
+  title.setAttribute("aria-label", "预设名称");
+  const message = element("output");
+  message.style.width = "100%";
+
+  function readPresets() {
+    const entries = JSON.parse(localStorage.getItem(key) ?? "[]");
+    if (!Array.isArray(entries) || !entries.every(p => typeof p?.name === "string" &&
+        Array.isArray(p.names) && p.names.length && p.names.every(n => typeof n === "string"))) {
+      throw new Error("本机预设格式有误");
+    }
+    return new Map(entries.map(p => [p.name, p.names]));
+  }
+  function update(action) {
+    message.textContent = "";
+    try { action(readPresets()); }
+    catch (error) { message.textContent = "预设操作失败 · " + error.message; }
+  }
+  function reload(saved, name = "") {
+    list.replaceChildren(new Option(axis + "预设", ""));
+    for (const [title, names] of saved) list.add(new Option(title + " (" + names.length + ")", title));
+    list.value = name;
+    apply.disabled = remove.disabled = !name;
+  }
+  function persist(saved, name) {
+    const entries = Array.from(saved, ([name, names]) => ({ name, names }));
+    localStorage.setItem(key, JSON.stringify(entries));
+    reload(saved, name);
+  }
+  const save = button("保存当前", () => update(saved => {
+    const names = readSelection(node);
+    if (!names.length) throw new Error("请先勾选" + axis);
+    const name = title.value.trim();
+    if (!name) { title.focus(); throw new Error("请输入预设名称"); }
+    if (saved.has(name) && !window.confirm("覆盖预设「" + name + "」？")) return;
+    saved.set(name, names);
+    persist(saved, name);
+    message.textContent = "已保存 " + names.length + " 项";
+  }));
+  const apply = button("应用", () => update(saved => {
+    const names = saved.get(list.value);
+    if (!names) throw new Error("预设已移除，请重新打开选择面板");
+    const allowed = new Set(choiceNames(node));
+    const missing = names.filter(n => !allowed.has(n));
+    if (missing.length) throw new Error("本机缺少 " + missing.join("、"));
+    selectNames(node, names);
+    render();
+  }));
+  const remove = button("删除", () => update(saved => {
+    if (!window.confirm("删除预设「" + list.value + "」？")) return;
+    saved.delete(list.value);
+    persist(saved, "");
+    title.value = "";
+  }));
+  list.onchange = () => {
+    message.textContent = "";
+    title.value = list.value;
+    apply.disabled = remove.disabled = !list.value;
+  };
+  section.append(list, apply, remove, title, save, message);
+  update(reload);
+  return section;
 }
 
 function picker(node) {
@@ -228,7 +305,7 @@ function picker(node) {
     }), count);
   search.addEventListener("input", render);
   filter.addEventListener("change", render);
-  dlg.append(header, bar, actions, list);
+  dlg.append(header, presetControls(node, render), bar, actions, list);
   document.body.append(dlg);
   dlg.addEventListener("close", () => dlg.remove(), { once: true });
   render();
@@ -256,12 +333,16 @@ function moreFamilies(node, groups) {
 }
 
 function acceptFavorites(node, data) {
+  if (!node || value(node, "mode") !== "test") throw new Error("请从执行端打开查看器或导入复测。");
   if (!validPairs(data?.pairs) || !data.pairs.length || !Array.isArray(data.seeds)
     || !data.seeds.every(validSeed)) throw new Error("需要有效的收藏配对与种子列表。");
+  const available = type => new Set(definitions.get(type)?.options || []);
+  const samplers = available(SAMPLER), schedulers = available(SCHEDULER);
+  const missing = data.pairs.filter(([s, d]) => (samplers.size && !samplers.has(s)) || (schedulers.size && !schedulers.has(d)));
+  if (missing.length) throw new Error("当前环境缺少组合 " + missing.map(pair => pair.join(" / ")).join("、"));
   edit(node, () => {
     setValue(node, "favorites", JSON.stringify(data.pairs));
     setValue(node, "seeds", unique(data.seeds).join(", "));
-    setValue(node, "mode", "test");
   });
 }
 
@@ -277,7 +358,7 @@ function importFavorites(node) {
     try {
       acceptFavorites(node, JSON.parse(box.value));
       dlg.close();
-    } catch { error.textContent = "请粘贴包含 pairs 和 seeds 的完整复测配置。"; }
+    } catch (err) { error.textContent = err instanceof SyntaxError ? "请粘贴包含 pairs 和 seeds 的完整复测配置。" : err.message; }
   }), button("取消", () => dlg.close()));
   dlg.append(element("strong", "导入收藏复测"), box, error, tools);
   document.body.append(dlg);
@@ -298,11 +379,12 @@ function openReview(node) {
 window.addEventListener("message", (event) => {
   if (event.origin !== location.origin || !reviewWindow || event.source !== reviewWindow
     || !["loulan-xy-favorites", "loulan-xy:retest"].includes(event.data?.type)) return;
-  const node = reviewNode && panels.has(reviewNode) ? reviewNode
-    : Object.values(app.canvas?.selected_nodes ?? {}).find(isAxis);
-  if (!node) return;
-  try { acceptFavorites(node, event.data); }
-  catch (error) { console.warn("[loulan-xy]", error.message); }
+  const result = { type: "loulan-xy:received", requestId: event.data.requestId };
+  try {
+    if (!panels.has(reviewNode) || reviewNode.graph !== app.graph) throw new Error("请返回原工作流的执行端重新打开查看器。");
+    acceptFavorites(reviewNode, event.data);
+  } catch (error) { result.error = error.message; }
+  event.source.postMessage(result, event.origin);
 });
 
 function refreshPanels() {
@@ -312,7 +394,9 @@ function refreshPanels() {
     if (p.summary.textContent !== text) p.summary.textContent = text;
     const label = `勾选 (${readSelection(node).length}/${choiceNames(node).length})`;
     if (p.pick.textContent !== label) p.pick.textContent = label;
-    p.clearFavorites.hidden = !String(value(node, "favorites") || "").trim();
+    const executing = value(node, "mode") === "test";
+    p.review.hidden = p.retest.hidden = !executing;
+    p.clearFavorites.hidden = !executing || !String(value(node, "favorites") || "").trim();
   }
 }
 
@@ -332,8 +416,10 @@ function install(node, definition) {
     setValue(node, "favorites", "");
     setValue(node, "seeds", "");
   }));
+  const review = button("查看结果", () => openReview(node));
+  const retest = button("导入复测", () => importFavorites(node));
   row.append(pick, button("全选", () => selectNames(node, choiceNames(node))), button("清空", () => selectNames(node, [])),
-    button("查看结果", () => openReview(node)), button("导入复测", () => importFavorites(node)), clearFavorites);
+    review, retest, clearFavorites);
   const presets = element("div");
   presets.className = "loulan-xy-tools loulan-xy-families";
   const groups = families(node);
@@ -346,7 +432,7 @@ function install(node, definition) {
   node.addDOMWidget("loulan_xy_controls", "loulan_xy_controls", root, {
     serialize: false, getMinHeight: () => 108, getMaxHeight: () => 132,
   });
-  const panel = { root, summary, pick, clearFavorites };
+  const panel = { root, summary, pick, review, retest, clearFavorites };
   const attach = () => {
     panels.set(node, panel);
     refreshPanels();
@@ -405,5 +491,8 @@ app.registerExtension({
   },
   nodeCreated(node) {
     if (isAxis(node)) install(node, definitions.get(typeOf(node)));
+  },
+  loadedGraphNode(node) {
+    if (isAxis(node)) queueMicrotask(refreshPanels);
   },
 });

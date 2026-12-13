@@ -14,7 +14,8 @@ from aiohttp import web
 
 PREFIX = "/loulan-xy"
 RUN_NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]{0,159}")
-VARIANT = re.compile(r"(?:detail|grid)-[a-f0-9]{32}\.png")
+VARIANT = re.compile(r"(?:detail|grid)-[a-f0-9]{32}(?:-[0-9]{3,})?\.png")
+GRID = re.compile(r"grid(?:-[0-9]{3,})?\.png")
 PAGE = Path(__file__).parent / "web" / "review.html"
 
 
@@ -60,12 +61,13 @@ def read_manifest(directory):
     return data
 
 
-def source_image(directory, row):
-    name = row.get("filename", "")
+def source_image(directory, row, original=False):
+    folder = "originals" if original else "images"
+    name = row.get("original_filename" if original else "filename", "")
     parts = name.split("/") if isinstance(name, str) else []
-    if len(parts) != 2 or parts[0] != "images" or not parts[1].lower().endswith(".png"):
+    if len(parts) != 2 or parts[0] != folder or not parts[1].lower().endswith(".png"):
         raise web.HTTPBadRequest(text="无效的单图路径")
-    return child(child(directory, "images"), parts[1])
+    return child(child(directory, folder), parts[1])
 
 
 def allowed_pairs(manifest):
@@ -120,26 +122,39 @@ async def sessions(request):
     return web.json_response([name for _, name in sorted(result, reverse=True)])
 
 
+def completed_grids(directory, data):
+    if data.get("status") not in ("complete", "complete_with_errors"):
+        return []
+    return [name for name in data.get("grids", ["grid.png"])
+            if isinstance(name, str) and GRID.fullmatch(name) and child(directory, name).is_file()]
+
+
 async def manifest_view(request):
     directory = run_dir(request)
     data = read_manifest(directory)
     favorites = child(directory, "favorites.json")
     variants = child(directory, "derived")
+    grids = completed_grids(directory, data)
+    saved = read_json(favorites) if favorites.is_file() else []
+    successful = allowed_pairs(data)
     return web.json_response({
         "id": directory.name, "status": data.get("status", ""), "settings": data.get("settings", {}),
         "baseline": data.get("baseline"), "rows": data["rows"],
-        "has_grid": child(directory, "grid.png").is_file(),
-        "favorites": read_json(favorites) if favorites.is_file() else [],
+        "has_grid": bool(grids), "grids": grids, "page_count": data.get("page_count", len(grids)),
+        "timing": data.get("timing", {}),
+        "favorites": [p for p in saved if isinstance(p, list) and len(p) == 2
+                      and all(isinstance(s, str) for s in p) and tuple(p) in successful],
         "variants": sorted((f.name for f in variants.iterdir() if VARIANT.fullmatch(f.name)), reverse=True)
         if variants.is_dir() else [],
     }, headers={"Cache-Control": "no-store"})
 
 
 async def original_grid(request):
-    path = child(run_dir(request), "grid.png")
-    if not path.is_file():
+    directory = run_dir(request)
+    name = request.match_info.get("name", "grid.png")
+    if name not in completed_grids(directory, read_manifest(directory)):
         raise web.HTTPNotFound(text="原始整图尚未生成")
-    return web.FileResponse(path)
+    return web.FileResponse(child(directory, name), headers={"Cache-Control": "no-store"})
 
 
 async def image_view(request):
@@ -151,10 +166,13 @@ async def image_view(request):
     row = rows[int(token)]
     if row.get("status") != "ok":
         raise web.HTTPNotFound(text="该图格没有图片")
-    path = source_image(directory, row)
+    original = request.query.get("original") == "1"
+    if original and not row.get("original_filename"):
+        raise web.HTTPNotFound(text="该项未保存无标签原图")
+    path = source_image(directory, row, original)
     if not path.is_file():
         raise web.HTTPNotFound(text="单图文件不存在")
-    return web.FileResponse(path)
+    return web.FileResponse(path, headers={"Cache-Control": "no-cache"})
 
 
 async def save_favorites(request):
@@ -179,7 +197,7 @@ async def save_favorites(request):
 
 
 def render_variant(directory, data):
-    from .render import render_saved_grid
+    from .render import render_saved_grids
 
     manifest = read_manifest(directory)
     pairs = check_pairs(data["pairs"], manifest) if data.get("pairs") is not None else None
@@ -204,22 +222,23 @@ def render_variant(directory, data):
             source_image(directory, row)
     if not allowed_pairs(manifest):
         raise web.HTTPBadRequest(text="本次测试还没有成功的图片")
-    image = render_saved_grid(directory, manifest, transpose=transpose, tile_size=tile, crop=crop, pairs=pairs)
     folder = child(directory, "derived")
     folder.mkdir(exist_ok=True)
-    name = ("detail" if crop else "grid") + "-" + uuid4().hex + ".png"
-    target = child(folder, name)
+    base = ("detail" if crop else "grid") + "-" + uuid4().hex
+    pages = render_saved_grids(directory, manifest, transpose=transpose, tile_size=tile, crop=crop, pairs=pairs)
+    saved = []
     try:
-        with target.open("xb") as stream:
-            try:
+        for index, image in enumerate(pages, 1):
+            name = base + (f"-{index:03d}" if index > 1 else "") + ".png"
+            target = child(folder, name)
+            with image, target.open("xb") as stream:
+                saved.append(target)
                 image.save(stream, format="PNG")
-            except BaseException:
-                stream.close()
-                target.unlink(missing_ok=True)
-                raise
-    finally:
-        image.close()
-    return name
+    except BaseException:
+        for path in saved:
+            path.unlink(missing_ok=True)
+        raise
+    return [path.name for path in saved]
 
 
 _render_lock = asyncio.Lock()
@@ -232,10 +251,10 @@ async def save_variant(request):
         raise web.HTTPConflict(text="另一张对比图正在排版，请稍后再试")
     async with _render_lock:
         try:
-            name = await asyncio.to_thread(render_variant, directory, data)
+            names = await asyncio.to_thread(render_variant, directory, data)
         except (ValueError, FileNotFoundError) as exc:
             raise web.HTTPBadRequest(text=str(exc)) from exc
-    return web.json_response({"name": name})
+    return web.json_response({"name": names[0], "names": names})
 
 
 async def variant_view(request):
@@ -255,6 +274,7 @@ def register(routes):
     base = PREFIX + "/runs/{run}"
     routes.get(base)(manifest_view)
     routes.get(base + "/grid")(original_grid)
+    routes.get(base + "/grid/{name}")(original_grid)
     routes.get(base + "/image/{index}")(image_view)
     routes.post(base + "/favorites")(save_favorites)
     routes.post(base + "/variants")(save_variant)
