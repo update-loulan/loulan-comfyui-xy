@@ -1,0 +1,158 @@
+:is(.loulan-lora-panel, .loulan-lora-dialog) {
+  --ll-line: color-mix(in srgb, currentColor 20%, transparent);
+  --ll-highlight: color-mix(in srgb, #24ac9a 14%, transparent);
+  --ll-active: color-mix(in srgb, #2ab6a1 65%, currentColor);
+  color: var(--input-text, #e9ecee);
+  font: 13px/1.4 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+:is(.loulan-lora-panel, .loulan-lora-dialog) :is(button, input:not([type=checkbox]), select) {
+  min-width: 0;
+  border: 1px solid var(--ll-line);
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--comfy-input-bg, #343638);
+  color: inherit;
+  font: inherit;
+}
+:is(.loulan-lora-panel, .loulan-lora-dialog) button {
+  cursor: pointer;
+  white-space: nowrap;
+}
+:is(.loulan-lora-panel, .loulan-lora-dialog) button:disabled {
+  opacity: .48;
+  cursor: default;
+}
+:is(.loulan-lora-panel, .loulan-lora-dialog) button:not(:disabled):is(:hover, :focus-visible) {
+  border-color: var(--ll-active);
+}
+:is(.loulan-lora-panel, .loulan-lora-dialog) button:not(:disabled):is([data-role=pick], [data-role=apply]) {
+  background: #156b60;
+  border-color: #3aa895;
+  color: white;
+  font-weight: 600;
+}
+:is(.loulan-lora-panel, .loulan-lora-dialog) button:not(:disabled):is([data-role=pick], [data-role=apply]):hover {
+  background: #177e71;
+}
+:is(.loulan-lora-panel, .loulan-lora-dialog) output[data-warning=true] {
+  color: color-mix(in srgb, #f69935 74%, var(--input-text, white));
+}
+.loulan-lora-panel {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding: 4px 2px;
+  align-content: start;
+  overflow: auto;
+}
+.loulan-lora-panel output {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.loulan-lora-panel [data-role=overrides] {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ll-active);
+}
+.loulan-lora-panel [data-role=tools] button {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 4px 6px;
+  flex: auto;
+}
+.loulan-lora-panel [data-role=tools] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.loulan-lora-dialog {
+  width: min(720px, 94vw);
+  max-height: 88vh;
+  margin: auto;
+  padding: 18px;
+  background: var(--comfy-menu-bg, #222629);
+  border: 1px solid var(--ll-line);
+  border-radius: 13px;
+  box-shadow: 0 16px 60px #0008;
+  overflow: auto;
+}
+.loulan-lora-dialog[open] {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.loulan-lora-dialog::backdrop { background: #0008; }
+.loulan-lora-dialog [data-role=heading] { font-size: 17px; }
+.loulan-lora-dialog :is([data-role=filters], [data-role=actions], footer) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.loulan-lora-dialog input[type=search] { flex: 2 0 170px; }
+.loulan-lora-dialog select { flex: 1 0 115px; }
+.loulan-lora-dialog input[type=checkbox] {
+  accent-color: #198473;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+.loulan-lora-dialog label { cursor: pointer; }
+.loulan-lora-dialog [data-role=actions] label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+}
+.loulan-lora-dialog [data-role=list] {
+  height: clamp(96px, 48vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-block: 1px solid var(--ll-line);
+}
+.loulan-lora-dialog [data-role=file] {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) minmax(min-content, auto);
+  align-items: center;
+  column-gap: 9px;
+  padding: 9px 7px;
+  border-block-end: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+}
+.loulan-lora-dialog [data-role=file] span {
+  overflow-wrap: anywhere;
+}
+.loulan-lora-dialog [data-role=file] small {
+  max-width: 170px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.loulan-lora-dialog small { font-size: 12px; opacity: .74; }
+.loulan-lora-dialog [data-role=file]:has(:checked) { background: var(--ll-highlight); }
+.loulan-lora-dialog [data-role=file]:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.loulan-lora-dialog footer { justify-content: flex-end; }
+.loulan-lora-dialog footer [data-role=selection-count] { margin-inline: auto; }
+.loulan-lora-dialog footer [data-role=apply] { min-width: 70px; }
+.loulan-lora-range { width: min(420px, 94vw); }
+.loulan-lora-range [data-role=range-fields] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.loulan-lora-range label { display: grid; gap: 5px; }
+.loulan-lora-range output { overflow-wrap: anywhere; }
+
+@media (max-width: 540px) {
+  .loulan-lora-dialog {
+    padding: 12px;
+    font-size: 12px;
+  }
+  .loulan-lora-dialog [data-role=file] { grid-template-columns: 16px minmax(0, 1fr); }
+  .loulan-lora-dialog [data-role=file] small { grid-column: 2; }
+  .loulan-lora-dialog [data-role=list] { height: max(100px, 36vh); }
+}

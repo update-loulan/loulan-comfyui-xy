@@ -369,7 +369,7 @@ function importFavorites(node) {
 
 function openReview(node) {
   const route = "/loulan-xy/review";
-  const url = new URL(api.fileURL?.(route) ?? (api.api_base ?? "") + route, location.origin);
+  const url = new URL(api.apiURL?.(route) ?? api.fileURL?.(route) ?? (api.api_base ?? "") + route, location.origin);
   const run = node.properties?.loulan_xy_run;
   if (run) url.searchParams.set("run", run);
   reviewNode = node;

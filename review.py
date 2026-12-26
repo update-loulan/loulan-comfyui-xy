@@ -200,6 +200,16 @@ def render_variant(directory, data):
     from .render import render_saved_grids
 
     manifest = read_manifest(directory)
+    if manifest["settings"].get("kind") == "lora":
+        for key in ("prompt_index", "variant_index"):
+            index = data.get(key)
+            if index is None:
+                continue
+            if type(index) is not int or index < 1:
+                raise web.HTTPBadRequest(text="无效的提示词或 LoRA 序号")
+            manifest["rows"] = [r for r in manifest["rows"] if r[key] == index]
+        if not manifest["rows"]:
+            raise web.HTTPBadRequest(text="所选提示词或权重暂无结果")
     pairs = check_pairs(data["pairs"], manifest) if data.get("pairs") is not None else None
     if pairs == []:
         raise web.HTTPBadRequest(text="请先选中至少一个组合")

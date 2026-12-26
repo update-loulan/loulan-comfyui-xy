@@ -207,6 +207,22 @@ def render_saved_grid(directory: Path, manifest: dict, **options):
 def render_saved_grids(directory: Path, manifest: dict, *, transpose=False, tile_size=256,
                        crop=None, pairs=None, check_cancel=None):
     settings = manifest["settings"]
+    if settings.get("kind") == "lora":
+        # A prompt and a LoRA variant can share the same seed. Never key these
+        # rows only by sampler/scheduler/seed or a later column will replace it.
+        groups = {}
+        for row in manifest["rows"]:
+            groups.setdefault((row["prompt_index"], row["variant_index"]), []).append(row)
+        for (prompt_index, variant), subset in sorted(groups.items()):
+            first = subset[0]
+            name = first["lora"].replace("\\", "/").split("/")[-1].removesuffix(".safetensors")
+            note = f"W {first['weight']:g}  {name}" if name else "Base"
+            page = dict(settings, kind="weight", seeds=[first["seed"]], paired=False,
+                        column_label=f"P{prompt_index}  #{variant}  {note}")
+            yield from render_saved_grids(directory, {"settings": page, "rows": subset},
+                                          transpose=transpose, tile_size=tile_size, crop=crop,
+                                          pairs=pairs, check_cancel=check_cancel)
+        return
     pages = plan_pages(settings, transpose=transpose, tile_size=tile_size, pairs=pairs)
     selected = {tuple(pair) for pair in settings["pairs"]}
     if pairs is not None:
@@ -245,6 +261,8 @@ def _render_page(directory, settings, rows, selected, xs, ys, page, count,
                   f"Seeds ({len(seeds)}) " + ", ".join(seeds[:3]) + ("…" if len(seeds) > 3 else ""))
     header = "   ·   ".join([seed_label, *(f"{label} {settings.get(key, '—')}"
                             for key, label in (("steps", "Steps"), ("cfg", "CFG"), ("denoise", "Denoise")))])
+    if settings.get("column_label"):
+        header = settings["column_label"] + "   ·   " + header
     if count > 1:
         header = f"Page {page}/{count}   ·   " + header
     draw.rectangle((0, 0, gw - 1, SETTINGS_HEIGHT - 2), fill=PANEL)

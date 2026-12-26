@@ -1,0 +1,373 @@
+{
+  "id": "425cfe67-c4b5-542c-9fcd-acbd5297d4d4",
+  "revision": 0,
+  "last_node_id": 7,
+  "last_link_id": 5,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "UNETLoader",
+      "pos": [
+        40,
+        50
+      ],
+      "size": [
+        336,
+        86
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UNETLoader"
+      },
+      "widgets_values": [
+        "z_image_turbo_bf16.safetensors",
+        "default"
+      ],
+      "widgets_values_named": {
+        "unet_name": "z_image_turbo_bf16.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    {
+      "id": 2,
+      "type": "CLIPLoader",
+      "pos": [
+        458,
+        221
+      ],
+      "size": [
+        364,
+        112
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPLoader"
+      },
+      "widgets_values": [
+        "qwen_3_4b.safetensors",
+        "lumina2",
+        "default"
+      ],
+      "widgets_values_named": {
+        "clip_name": "qwen_3_4b.safetensors",
+        "type": "lumina2",
+        "device": "default"
+      }
+    },
+    {
+      "id": 3,
+      "type": "VAELoader",
+      "pos": [
+        458,
+        422
+      ],
+      "size": [
+        364,
+        63
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAELoader"
+      },
+      "widgets_values": [
+        "ae.safetensors"
+      ],
+      "widgets_values_named": {
+        "vae_name": "ae.safetensors"
+      }
+    },
+    {
+      "id": 4,
+      "type": "EmptySD3LatentImage",
+      "pos": [
+        458,
+        571
+      ],
+      "size": [
+        364,
+        112
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            5
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "EmptySD3LatentImage"
+      },
+      "widgets_values": [
+        1024,
+        1024,
+        1
+      ],
+      "widgets_values_named": {
+        "width": 1024,
+        "height": 1024,
+        "batch_size": 1
+      }
+    },
+    {
+      "id": 5,
+      "type": "ModelSamplingAuraFlow",
+      "pos": [
+        458,
+        50
+      ],
+      "size": [
+        364,
+        86
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            2
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ModelSamplingAuraFlow"
+      },
+      "widgets_values": [
+        3,
+        "flow"
+      ],
+      "widgets_values_named": {
+        "shift": 3,
+        "sampling": "flow"
+      }
+    },
+    {
+      "id": 6,
+      "type": "Note",
+      "pos": [
+        40,
+        221
+      ],
+      "size": [
+        336,
+        228
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Z-Image Turbo · 多款对比",
+      "properties": {},
+      "widgets_values": [
+        "先核对模型文件，再勾选多款适配 Z-Image Turbo 的 LoRA，保留权重 1.0。每款独立测试。\n\n两条提示词用单独一行 --- 分隔。每条都生成一张基准图，选择两款 LoRA 时共生成 6 张。"
+      ]
+    },
+    {
+      "id": 7,
+      "type": "LoulanLoraTest",
+      "pos": [
+        972,
+        50
+      ],
+      "size": [
+        600,
+        958
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 2
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 3
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 4
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "link": 5
+        },
+        {
+          "name": "samplers",
+          "shape": 7,
+          "type": "LOULAN_SAMPLERS",
+          "link": null
+        },
+        {
+          "name": "schedulers",
+          "shape": 7,
+          "type": "LOULAN_SCHEDULERS",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "grid",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "run_name",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "LoRA 测试 · 多个 LoRA 的同权重对比",
+      "properties": {
+        "Node name for S&R": "LoulanLoraTest"
+      },
+      "widgets_values": [
+        [],
+        "1.0",
+        true,
+        "A glass bowl filled with ripe apricots, linen tablecloth, sunlight through a kitchen window.\n---\nA green fishing boat tied to a wooden pier at dawn, low clouds over the water, wide landscape photograph.",
+        "blocks",
+        "",
+        42,
+        "fixed",
+        8,
+        1,
+        "euler",
+        "simple",
+        1,
+        "model_only",
+        true,
+        384
+      ],
+      "widgets_values_named": {
+        "loras": [],
+        "weights": "1.0",
+        "baseline": true,
+        "prompt": "A glass bowl filled with ripe apricots, linen tablecloth, sunlight through a kitchen window.\n---\nA green fishing boat tied to a wooden pier at dawn, low clouds over the water, wide landscape photograph.",
+        "prompt_mode": "blocks",
+        "negative": "",
+        "seed": 42,
+        "seed_mode": "fixed",
+        "steps": 8,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "clip_mode": "model_only",
+        "save_originals": true,
+        "tile_size": 384
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      5,
+      0,
+      "MODEL"
+    ],
+    [
+      2,
+      5,
+      0,
+      7,
+      0,
+      "MODEL"
+    ],
+    [
+      3,
+      2,
+      0,
+      7,
+      1,
+      "CLIP"
+    ],
+    [
+      4,
+      3,
+      0,
+      7,
+      2,
+      "VAE"
+    ],
+    [
+      5,
+      4,
+      0,
+      7,
+      3,
+      "LATENT"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.64,
+      "offset": [
+        52,
+        48
+      ]
+    }
+  },
+  "version": 0.4
+}

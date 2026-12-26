@@ -1,6 +1,28 @@
 # loulan-xy
 
-用同一模型、条件、Latent 和种子比较采样器与调度器。一次排队生成 XY 总图、每个成功组合的带标签 PNG 和一份耗时表。节点使用 ComfyUI V3 接口，读取当前 KSampler 已注册的选项。
+用相同的提示词、初始 Latent 和种子比较采样器、调度器、LoRA 和权重。一次排队生成对比总图、每个成功组合的带标签 PNG 和一份耗时表。三个节点使用 ComfyUI V3 接口，读取当前 KSampler 已注册的选项。
+
+## 1.3.0 · LoRA 权重与采样组合
+
+[查看更新说明](https://github.com/update-loulan/loulan-comfyui-xy/releases/tag/v1.3.0) · [下载 16 份示例工作流](https://github.com/update-loulan/loulan-comfyui-xy/releases/download/v1.3.0/Loulan-XY-v1.3.0-workflows.zip) · [下载节点安装包](https://github.com/update-loulan/loulan-comfyui-xy/releases/download/v1.3.0/loulan-xy-v1.3.0.zip)
+
+在 `loulan-xy` 分类里选「LoRA 权重测试」。旧版独立节点的 ID 和控件顺序保持不变。如果装过独立版，升级前将旧的 `loulan-lora` 目录移出 `custom_nodes`，避免重复注册，然后重启 ComfyUI 并刷新页面。
+
+1. 接入基础 MODEL、CLIP、VAE 和单帧、批量为 1 的 LATENT。点「选择 LoRA」勾选适配底模的文件。各款都从同一组输入独立加载，上游已加载的 LoRA 会保留在基准图里。
+2. 测一款的多个权重可填 `0.5:1:0.1`，会从 0.5 跑到 1.0。多款同权重直接填 `1`。勾选「加入基准图」或在权重中包含 0，每条提示词的每个采样组合只加一张基准图。`follow` 让 CLIP 跟随权重，`model_only` 仅作用于模型。
+3. 不接列表时使用本节点的两个下拉框。接入「采样器测试」或「调度器测试」的列表输出时，上游用途设为 `selection`。可以只接一个轴。连接两个轴后，横向比较 LoRA 和权重，纵向比较采样器与调度器组合。每个组合都使用右侧 LoRA 节点的步数、CFG、种子和去噪强度。
+4. 提示词模式 `single` 保留整段，`lines` 每行一条，`blocks` 使用单独一行 `---` 分段。同一条提示词的所有结果共用种子。`increment` 仅在更换提示词时递增。接 Loulan-prompt 时请选择 `single`，每条提示词单独排队。
+
+例如，1 款 LoRA 的 3 档权重加基准图，配合 2 个采样器和 2 个调度器，每条提示词生成 16 张。运行前先核对节点下方的预计数量。大图按页保存，IMAGE 输出第一页。点「查看结果」可筛选提示词与权重、滑动对比两张图、把各权重分别导出为 XY 图。收藏以采样器和调度器配对为单位。
+
+LoRA 结果保存在 `output/loulan-xy/lora-<时间>-<编号>/`。每次运行新建目录。单图和 CSV 会标注权重、采样器、调度器、种子和采样耗时。可打开「另存无标签原图」。LoRA 测试会记录匹配层数，未匹配的组合会报告失败。原有纯采样 XY 的续跑功能保持不变。
+
+### LoRA 示例
+
+示例不绑定私人 LoRA。打开后选择本地文件再运行。
+
+- [Anima 多权重](examples/lora/01-anima-lora-weights.json) · [Z-Image 多款对比](examples/lora/02-z-image-turbo-lora-compare.json) · [Anima 联动 Loulan-prompt](examples/lora/03-anima-lora-prompt-batch.json)
+- 双轴交叉测试支持 [Krea 2 Turbo](examples/lora/04-krea-2-turbo-lora-xy.json) · [Ideogram 4.6](examples/lora/05-ideogram-4-6-lora-xy.json) · [MOSS Image](examples/lora/06-moss-image-lora-xy.json) · [Qwen Image 2.1](examples/lora/07-qwen-image-2-1-lora-xy.json) · [Anima](examples/lora/08-anima-lora-xy.json) · [Z-Image Turbo](examples/lora/09-z-image-turbo-lora-xy.json)
 
 ## Krea 2 Turbo 实测
 

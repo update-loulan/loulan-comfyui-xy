@@ -1,0 +1,637 @@
+{
+  "id": "1ac2c02d-e731-5ce7-9208-6f3512b96cfa",
+  "revision": 0,
+  "last_node_id": 9,
+  "last_link_id": 7,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "UNETLoader",
+      "pos": [
+        40,
+        50
+      ],
+      "size": [
+        393,
+        91
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UNETLoader"
+      },
+      "widgets_values": [
+        "z_image_turbo_bf16.safetensors",
+        "default"
+      ],
+      "widgets_values_named": {
+        "unet_name": "z_image_turbo_bf16.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    {
+      "id": 2,
+      "type": "CLIPLoader",
+      "pos": [
+        40,
+        258
+      ],
+      "size": [
+        393,
+        119
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPLoader"
+      },
+      "widgets_values": [
+        "qwen_3_4b.safetensors",
+        "lumina2",
+        "default"
+      ],
+      "widgets_values_named": {
+        "clip_name": "qwen_3_4b.safetensors",
+        "type": "lumina2",
+        "device": "default"
+      }
+    },
+    {
+      "id": 3,
+      "type": "VAELoader",
+      "pos": [
+        40,
+        449
+      ],
+      "size": [
+        393,
+        68
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAELoader"
+      },
+      "widgets_values": [
+        "ae.safetensors"
+      ],
+      "widgets_values_named": {
+        "vae_name": "ae.safetensors"
+      }
+    },
+    {
+      "id": 4,
+      "type": "EmptySD3LatentImage",
+      "pos": [
+        40,
+        590
+      ],
+      "size": [
+        393,
+        119
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            5
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "EmptySD3LatentImage"
+      },
+      "widgets_values": [
+        1024,
+        1024,
+        1
+      ],
+      "widgets_values_named": {
+        "width": 1024,
+        "height": 1024,
+        "batch_size": 1
+      }
+    },
+    {
+      "id": 5,
+      "type": "ModelSamplingAuraFlow",
+      "pos": [
+        520,
+        50
+      ],
+      "size": [
+        397,
+        91
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            2
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ModelSamplingAuraFlow"
+      },
+      "widgets_values": [
+        3,
+        "flow"
+      ],
+      "widgets_values_named": {
+        "shift": 3,
+        "sampling": "flow"
+      }
+    },
+    {
+      "id": 6,
+      "type": "Note",
+      "pos": [
+        40,
+        810
+      ],
+      "size": [
+        393,
+        322
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Z-Image Turbo · 2 × 2 对比",
+      "properties": {},
+      "widgets_values": [
+        "先核对左侧三个模型文件，再到右侧「选择 LoRA」勾选一款适配 Z-Image Turbo 的 LoRA。\n\n两个列表都保持 selection。每组采样器和调度器都生成基准图，再测试权重 1.0，一款共 8 张。可多选 LoRA，各款独立测试。\n\n保留左上方的模型采样节点，shift 设为 3。默认 8 步、CFG 1。"
+      ]
+    },
+    {
+      "id": 8,
+      "type": "LoulanXYSampler",
+      "pos": [
+        520,
+        670
+      ],
+      "size": [
+        402,
+        690
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "other_axis",
+          "shape": 7,
+          "type": "LOULAN_SCHEDULERS",
+          "link": null
+        },
+        {
+          "name": "model",
+          "shape": 7,
+          "type": "MODEL",
+          "link": null
+        },
+        {
+          "name": "positive",
+          "shape": 7,
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "negative",
+          "shape": 7,
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "latent",
+          "shape": 7,
+          "type": "LATENT",
+          "link": null
+        },
+        {
+          "name": "vae",
+          "shape": 7,
+          "type": "VAE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "采样器列表",
+          "type": "LOULAN_SAMPLERS",
+          "links": [
+            6
+          ]
+        },
+        {
+          "name": "XY 总图",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "结果目录名",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoulanXYSampler"
+      },
+      "widgets_values": [
+        "selection",
+        [
+          "euler",
+          "heun"
+        ],
+        "simple",
+        42,
+        "fixed",
+        8,
+        1,
+        1,
+        "loulan-xy",
+        false,
+        320,
+        false,
+        false,
+        "euler",
+        "simple",
+        "",
+        "",
+        false,
+        ""
+      ],
+      "widgets_values_named": {
+        "mode": "selection",
+        "selection": [
+          "euler",
+          "heun"
+        ],
+        "fixed": "simple",
+        "seed": 42,
+        "control_after_generate": "fixed",
+        "steps": 8,
+        "cfg": 1,
+        "denoise": 1,
+        "session": "loulan-xy",
+        "resume": false,
+        "tile_size": 320,
+        "transpose": false,
+        "use_baseline": false,
+        "baseline_sampler": "euler",
+        "baseline_scheduler": "simple",
+        "favorites": "",
+        "seeds": "",
+        "save_originals": false,
+        "loulan_xy_controls": ""
+      },
+      "title": "采样器列表 · 选择模式"
+    },
+    {
+      "id": 9,
+      "type": "LoulanXYScheduler",
+      "pos": [
+        1010,
+        750
+      ],
+      "size": [
+        402,
+        690
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "other_axis",
+          "shape": 7,
+          "type": "LOULAN_SAMPLERS",
+          "link": null
+        },
+        {
+          "name": "model",
+          "shape": 7,
+          "type": "MODEL",
+          "link": null
+        },
+        {
+          "name": "positive",
+          "shape": 7,
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "negative",
+          "shape": 7,
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "latent",
+          "shape": 7,
+          "type": "LATENT",
+          "link": null
+        },
+        {
+          "name": "vae",
+          "shape": 7,
+          "type": "VAE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "调度器列表",
+          "type": "LOULAN_SCHEDULERS",
+          "links": [
+            7
+          ]
+        },
+        {
+          "name": "XY 总图",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "结果目录名",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoulanXYScheduler"
+      },
+      "widgets_values": [
+        "selection",
+        [
+          "simple",
+          "karras"
+        ],
+        "euler",
+        42,
+        "fixed",
+        8,
+        1,
+        1,
+        "loulan-xy",
+        false,
+        320,
+        false,
+        false,
+        "euler",
+        "simple",
+        "",
+        "",
+        false,
+        ""
+      ],
+      "widgets_values_named": {
+        "mode": "selection",
+        "selection": [
+          "simple",
+          "karras"
+        ],
+        "fixed": "euler",
+        "seed": 42,
+        "control_after_generate": "fixed",
+        "steps": 8,
+        "cfg": 1,
+        "denoise": 1,
+        "session": "loulan-xy",
+        "resume": false,
+        "tile_size": 320,
+        "transpose": false,
+        "use_baseline": false,
+        "baseline_sampler": "euler",
+        "baseline_scheduler": "simple",
+        "favorites": "",
+        "seeds": "",
+        "save_originals": false,
+        "loulan_xy_controls": ""
+      },
+      "title": "调度器列表 · 选择模式"
+    },
+    {
+      "id": 7,
+      "type": "LoulanLoraTest",
+      "pos": [
+        1570,
+        222
+      ],
+      "size": [
+        620,
+        1040
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 2
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 3
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 4
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "link": 5
+        },
+        {
+          "name": "samplers",
+          "shape": 7,
+          "type": "LOULAN_SAMPLERS",
+          "link": 6
+        },
+        {
+          "name": "schedulers",
+          "shape": 7,
+          "type": "LOULAN_SCHEDULERS",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "grid",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "run_name",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "Z-Image Turbo · LoRA 与采样组合对比",
+      "properties": {
+        "Node name for S&R": "LoulanLoraTest"
+      },
+      "widgets_values": [
+        [],
+        "1.0",
+        true,
+        "A red canoe moored at a wooden jetty on a mountain lake. Pine trees reflected in still water, a thin layer of mist, sunrise photography.",
+        "single",
+        "",
+        42,
+        "fixed",
+        8,
+        1,
+        "euler",
+        "simple",
+        1,
+        "model_only",
+        false,
+        384
+      ],
+      "widgets_values_named": {
+        "loras": [],
+        "weights": "1.0",
+        "baseline": true,
+        "prompt": "A red canoe moored at a wooden jetty on a mountain lake. Pine trees reflected in still water, a thin layer of mist, sunrise photography.",
+        "prompt_mode": "single",
+        "negative": "",
+        "seed": 42,
+        "seed_mode": "fixed",
+        "steps": 8,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "clip_mode": "model_only",
+        "save_originals": false,
+        "tile_size": 384
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      5,
+      0,
+      "MODEL"
+    ],
+    [
+      2,
+      5,
+      0,
+      7,
+      0,
+      "MODEL"
+    ],
+    [
+      3,
+      2,
+      0,
+      7,
+      1,
+      "CLIP"
+    ],
+    [
+      4,
+      3,
+      0,
+      7,
+      2,
+      "VAE"
+    ],
+    [
+      5,
+      4,
+      0,
+      7,
+      3,
+      "LATENT"
+    ],
+    [
+      6,
+      8,
+      0,
+      7,
+      4,
+      "LOULAN_SAMPLERS"
+    ],
+    [
+      7,
+      9,
+      0,
+      7,
+      5,
+      "LOULAN_SCHEDULERS"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.54,
+      "offset": [
+        45,
+        44
+      ]
+    }
+  },
+  "version": 0.4
+}

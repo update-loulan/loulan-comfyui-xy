@@ -1,0 +1,407 @@
+{
+  "id": "08269aa6-44fa-5e0c-bef4-fc63004819a0",
+  "revision": 0,
+  "last_node_id": 8,
+  "last_link_id": 5,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "UNETLoader",
+      "pos": [
+        40,
+        50
+      ],
+      "size": [
+        364,
+        86
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UNETLoader"
+      },
+      "widgets_values": [
+        "anima-base-v1.0.safetensors",
+        "default"
+      ],
+      "widgets_values_named": {
+        "unet_name": "anima-base-v1.0.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    {
+      "id": 2,
+      "type": "CLIPLoader",
+      "pos": [
+        40,
+        221
+      ],
+      "size": [
+        364,
+        112
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            2
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPLoader"
+      },
+      "widgets_values": [
+        "qwen_3_06b_base.safetensors",
+        "stable_diffusion",
+        "default"
+      ],
+      "widgets_values_named": {
+        "clip_name": "qwen_3_06b_base.safetensors",
+        "type": "stable_diffusion",
+        "device": "default"
+      }
+    },
+    {
+      "id": 3,
+      "type": "VAELoader",
+      "pos": [
+        40,
+        422
+      ],
+      "size": [
+        364,
+        63
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAELoader"
+      },
+      "widgets_values": [
+        "qwen_image_vae.safetensors"
+      ],
+      "widgets_values_named": {
+        "vae_name": "qwen_image_vae.safetensors"
+      }
+    },
+    {
+      "id": 4,
+      "type": "EmptyLatentImage",
+      "pos": [
+        40,
+        571
+      ],
+      "size": [
+        364,
+        112
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "EmptyLatentImage"
+      },
+      "widgets_values": [
+        512,
+        512,
+        1
+      ],
+      "widgets_values_named": {
+        "width": 512,
+        "height": 512,
+        "batch_size": 1
+      }
+    },
+    {
+      "id": 6,
+      "type": "Note",
+      "pos": [
+        40,
+        756
+      ],
+      "size": [
+        364,
+        228
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Anima · 批量提示词",
+      "properties": {},
+      "widgets_values": [
+        "需要安装 Loulan-prompt。先选择一款 Anima LoRA，保持 single 模式，点击 ComfyUI 的运行按钮。\n\n两条提示词各测基准、0.5 和 1.0，共 6 张。换 LoRA 重测同一批时，请关闭「跳过已生成和重复项」。"
+      ]
+    },
+    {
+      "id": 8,
+      "type": "Loulan-prompt",
+      "pos": [
+        520,
+        515
+      ],
+      "size": [
+        520,
+        590
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "links": [
+            5
+          ]
+        }
+      ],
+      "properties": {
+        "loulanBatch": {
+          "version": 2,
+          "language": "cn",
+          "trigger": "",
+          "presetEnabled": true,
+          "presetName": "",
+          "rows": [
+            {
+              "id": "697f32ab-a76b-5b59-9624-82f6d0016023",
+              "text": "A blue porcelain teapot with a hand-painted peony on a wooden tray, golden light through a kitchen window.",
+              "enabled": true,
+              "source": "",
+              "sourceRow": 1
+            },
+            {
+              "id": "378be89b-9cde-5cb3-8962-c404000224f0",
+              "text": "A red origami crane on a smooth grey stone by a pond, a single ripple in the morning light.",
+              "enabled": true,
+              "source": "",
+              "sourceRow": 2
+            }
+          ],
+          "selection": {
+            "mode": "all",
+            "start": 1,
+            "end": 2,
+            "manualIds": [],
+            "randomCount": 1,
+            "sampleSeed": "0",
+            "shuffle": false,
+            "shuffleSeed": "0"
+          }
+        },
+        "Node name for S&R": "Loulan-prompt"
+      },
+      "widgets_values": [
+        "A blue porcelain teapot with a hand-painted peony on a wooden tray, golden light through a kitchen window."
+      ],
+      "widgets_values_named": {
+        "prompt": "A blue porcelain teapot with a hand-painted peony on a wooden tray, golden light through a kitchen window."
+      },
+      "title": "Loulan-prompt · 每条提示词各跑一组对比"
+    },
+    {
+      "id": 7,
+      "type": "LoulanLoraTest",
+      "pos": [
+        1190,
+        65
+      ],
+      "size": [
+        610,
+        1000
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 1
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 2
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 3
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "link": 4
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "widget": {
+            "name": "prompt"
+          },
+          "link": 5
+        },
+        {
+          "name": "samplers",
+          "shape": 7,
+          "type": "LOULAN_SAMPLERS",
+          "link": null
+        },
+        {
+          "name": "schedulers",
+          "shape": 7,
+          "type": "LOULAN_SCHEDULERS",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "grid",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "run_name",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "LoRA 测试 · 同一提示词比较不同权重",
+      "properties": {
+        "Node name for S&R": "LoulanLoraTest"
+      },
+      "widgets_values": [
+        [],
+        "0.5, 1.0",
+        true,
+        "",
+        "single",
+        "blurry",
+        42,
+        "fixed",
+        18,
+        4,
+        "euler",
+        "simple",
+        1,
+        "follow",
+        true,
+        384
+      ],
+      "widgets_values_named": {
+        "loras": [],
+        "weights": "0.5, 1.0",
+        "baseline": true,
+        "prompt": "",
+        "prompt_mode": "single",
+        "negative": "blurry",
+        "seed": 42,
+        "seed_mode": "fixed",
+        "steps": 18,
+        "cfg": 4,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "clip_mode": "follow",
+        "save_originals": true,
+        "tile_size": 384
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      7,
+      0,
+      "MODEL"
+    ],
+    [
+      2,
+      2,
+      0,
+      7,
+      1,
+      "CLIP"
+    ],
+    [
+      3,
+      3,
+      0,
+      7,
+      2,
+      "VAE"
+    ],
+    [
+      4,
+      4,
+      0,
+      7,
+      3,
+      "LATENT"
+    ],
+    [
+      5,
+      8,
+      0,
+      7,
+      4,
+      "STRING"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.6,
+      "offset": [
+        52,
+        48
+      ]
+    }
+  },
+  "version": 0.4
+}

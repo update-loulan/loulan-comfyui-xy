@@ -1,7 +1,7 @@
 [project]
 name = "loulan-xy"
-version = "1.2.1"
-description = "Compare ComfyUI sampler and scheduler combinations with labeled XY grids, per-image timings, and resumable runs."
+version = "1.3.0"
+description = "Compare ComfyUI samplers, schedulers, LoRAs and weights with labeled grids and per-image sampling times."
 requires-python = ">=3.11"
 
 [project.urls]

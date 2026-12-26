@@ -66,6 +66,11 @@ dialog::backdrop{background:#050809d9}dialog .bar{margin-bottom:10px}
  </div>
  <div class="panel vertical">
   <fieldset><legend>从已保存的单图重新排版</legend>
+  <div id="loraFilters" hidden>
+   <div class="bar"><label>提示词 <select id="promptFilter"></select></label>
+    <label>LoRA 权重 <select id="weightFilter" style="max-width:min(260px,64vw)"></select></label></div>
+   <small>筛选下方单图和导出范围。每条提示词的每个权重单独生成 XY 图，收藏按采样器与调度器配对。</small>
+  </div>
   <div class="bar"><label>图格长边 <select id="tile"><option>128</option><option>192</option><option selected>256</option><option>384</option><option>512</option><option>768</option></select> px</label>
    <label><input id="transpose" type="checkbox"> 交换横纵轴</label><label><input id="useStars" type="checkbox"> 仅收藏组合</label></div>
   <div class="actions"><div id="grids"></div><button id="makeGrid">保存整图</button><button id="makeDetail" disabled>保存同区域细节图</button></div>
@@ -99,7 +104,11 @@ const key = pair => JSON.stringify(pair);
 const starred = row => favorites.some(pair => key(pair) === key(pairOf(row)));
 const currentBase = () => base + "/runs/" + encodeURIComponent(run);
 const imageURL = index => currentBase() + "/image/" + index;
-const label = row => row.sampler + " / " + row.scheduler;
+function weightName(name, weight) {
+  return name ? name.replaceAll("\\","/").split("/").pop().replace(/\.safetensors$/i,"") + " × " + weight : "基准";
+}
+const label = row => row.sampler + " / " + row.scheduler + (row.variant_index
+  ? " · P" + row.prompt_index + " · " + weightName(row.lora, row.weight) : "");
 const notify = (s, error = false) => { el("notice").textContent = s; el("notice").classList.toggle("error", error); };
 function create(tag, text, cls) {
   const element = document.createElement(tag);
@@ -175,12 +184,26 @@ async function load(id) {
   crop = null; start = null; picking = false; el("search").value = ""; el("onlyStars").checked = false;
   el("useStars").checked = false; el("packet").hidden = true;
   const rows = data.rows, success = rows.map((r, i) => r.status === "ok" ? i : -1).filter(i => i >= 0);
-  const seeds = data.settings.seeds || [...new Set(rows.map(r => String(r.seed)))];
+  const lora = data.settings.kind === "lora";
+  el("loraFilters").hidden = !lora;
+  el("toNode").hidden = !window.opener;
+  el("copy").textContent = lora ? "复制采样配对到 XY 复测" : "复制收藏配置";
+  el("excludeFailed").textContent = window.opener ? "排除失败组合后复测" : "复制成功配对";
+  el("makeGrid").textContent = lora ? "按权重保存 XY 图" : "保存整图";
+  for (const id of ["weightFilter","promptFilter"]) {
+    el(id).replaceChildren(); option(el(id),"","全部");
+  }
+  if (lora) {
+    data.settings.variants.forEach(([name, w], i) => option(el("weightFilter"),String(i+1),weightName(name,w)));
+    data.settings.seeds.forEach((seed,i) => option(el("promptFilter"),String(i+1),"P"+(i+1)+" · Seed "+seed));
+  }
+  const seeds = [...new Set(data.settings.seeds || rows.map(r => String(r.seed)))];
   el("seedFilter").replaceChildren(); option(el("seedFilter"), "", "全部");
   for (const seed of seeds) option(el("seedFilter"), String(seed), String(seed));
   el("retestSeeds").value = seeds.join(", ");
   const err = rows.filter(r => r.status === "error").length;
-  const expected = (data.settings.pairs || []).length * seeds.length;
+  const expected = (data.settings.pairs || []).length * (lora
+    ? data.settings.prompt_count * data.settings.variants.length : seeds.length);
   el("excludeFailed").hidden = !err;
   el("excludeFailed").disabled = !err || !successfulPairs().length;
   const status = {running:"运行中", stopped:"已停止", interrupted:"已中断", complete:"已完成", complete_with_errors:"部分失败", failed:"失败"};
@@ -188,13 +211,19 @@ async function load(id) {
       (expected ? " · 计划 " + expected + " 张" : "") +
       (data.settings.steps != null ? " · " + data.settings.steps + " steps · CFG " + data.settings.cfg : "");
   aIndex = success[0] ?? -1; bIndex = success[1] ?? aIndex;
+  if (lora && aIndex >= 0) {
+    bIndex = success.find(i => rows[i].prompt_index === rows[aIndex].prompt_index &&
+      rows[i].pair_index === rows[aIndex].pair_index && i !== aIndex) ?? bIndex;
+  }
   el("content").hidden = false; drawCards(); drawExports(); updateCrop(); notify("");
   await updateCompare();
 }
 function drawCards() {
   const term = el("search").value.trim().toLowerCase(), seed = el("seedFilter").value;
+  const variant = Number(el("weightFilter").value), prompt = Number(el("promptFilter").value);
   const cards = document.createDocumentFragment(); let total = 0;
   manifest.rows.forEach((row, i) => {
+    if ((variant && row.variant_index !== variant) || (prompt && row.prompt_index !== prompt)) return;
     const star = starred(row);
     if ((el("onlyStars").checked && !star) || (seed && seed !== String(row.seed)) ||
         !label(row).toLowerCase().includes(term)) return;
@@ -339,6 +368,7 @@ async function makeImage(detail) {
   try {
     const result = await api(currentBase()+"/variants", {
       tile_size:Number(el("tile").value),transpose:el("transpose").checked,
+      prompt_index:Number(el("promptFilter").value)||null,variant_index:Number(el("weightFilter").value)||null,
       pairs:el("useStars").checked ? favorites : null,crop:detail ? crop : null
     });
     if (run === id) {
@@ -385,7 +415,7 @@ act(el("copy"), copyPacket); act(el("makeGrid"), () => makeImage(false)); act(el
 act(el("closeLight"), () => el("light").close());
 act(el("sizeToggle"), () => { const native = el("large").classList.toggle("native"); el("sizeToggle").textContent = native ? "适应窗口" : "原始像素"; });
 el("runs").addEventListener("change", () => load(el("runs").value).catch(e => notify(e.message,true)));
-for (const id of ["onlyStars","seedFilter","search"]) el(id).addEventListener("input", drawCards);
+for (const id of ["onlyStars","seedFilter","search","promptFilter","weightFilter"]) el(id).addEventListener("input", drawCards);
 act(el("refresh"), () => refresh(run || null)); refresh(requested).catch(e => notify(e.message,true));
 </script>
 </body>
