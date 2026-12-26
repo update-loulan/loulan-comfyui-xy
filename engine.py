@@ -285,7 +285,7 @@ def available_schedulers():
 
 
 def _ideogram46_sample(model, positive, negative, latent, sampler, seed, steps, cfg, denoise):
-    from comfy_extras.nodes_custom_sampler import BasicGuider, CFGGuider, RandomNoise, SamplerCustomAdvanced
+    from comfy_extras.nodes_custom_sampler import CFGGuider, RandomNoise, SamplerCustomAdvanced
 
     samples = latent["samples"]
     scale = model.get_model_object("latent_format").spacial_downscale_ratio
@@ -301,10 +301,9 @@ def _ideogram46_sample(model, positive, negative, latent, sampler, seed, steps, 
         sigmas = sigmas[-(steps + 1):]
     else:
         sigmas = torch.empty(0, dtype=torch.float32)
-    if cfg == 1.0:
-        guider = BasicGuider.execute(model, positive)[0]
-    else:
-        guider = CFGGuider.execute(model, positive, negative, cfg)[0]
+    # Match common_ksampler. Comfy skips the negative branch at CFG 1 when
+    # possible, but CFG++ samplers explicitly request it even at that scale.
+    guider = CFGGuider.execute(model, positive, negative, cfg)[0]
     noise = RandomNoise.execute(int(seed))[0]
     algo = comfy.samplers.sampler_object(sampler)
     return SamplerCustomAdvanced.execute(noise, guider, algo, sigmas, latent)[0]
@@ -402,7 +401,11 @@ def run_matrix(*, pairs, seeds, model, positive, negative, latent, vae, steps, c
     if resume and identity is None:
         LOG.warning("Loulan XY: input identity unavailable. Starting a new test instead of reusing images.")
         resume = False
-    signature = _digest({"format": 2, "identity": identity, "settings": settings})
+    signature_data = {"format": 2, "identity": identity, "settings": settings}
+    if cfg == 1.0 and any(d == IDEOGRAM46_SCHEDULER for _, d in pairs):
+        # Do not reuse cells sampled without negative conditioning in older runs.
+        signature_data["ideogram_guider"] = "CFGGuider"
+    signature = _digest(signature_data)
     root = Path(folder_paths.get_output_directory()) / "loulan-xy"
     keys = [(s, t, seed) for seed in seeds for s, t in pairs]
     if paired or len(seeds) > 1:

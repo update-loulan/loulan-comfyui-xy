@@ -14,6 +14,7 @@ from .engine import available_schedulers, run_matrix
 
 
 MODEL_INPUTS = ("model", "positive", "negative", "latent", "vae")
+IMAGE_LOADERS = {"LoadImage", "LoadImageMask", "LoadImageOutput"}
 MODEL_FILES = {
     "ckpt_name": "checkpoints", "unet_name": "diffusion_models",
     "clip_name": "text_encoders", "clip_name1": "text_encoders",
@@ -30,7 +31,7 @@ class _UnverifiableInput(Exception):
 def source_identity(hidden, latent, positive, negative):
     """Fingerprint only the five generation inputs, independent of the UI and XY settings."""
     digest = hashlib.sha256()
-    visited = set()
+    visited = {}
     controls = set()
 
     def add(value):
@@ -66,30 +67,43 @@ def source_identity(hidden, latent, positive, negative):
         else:
             raise _UnverifiableInput
 
-    def visit(node_id):
-        if node_id in visited:
+    def visit(node_id, track_images):
+        if node_id in visited and (visited[node_id] or not track_images):
             return
-        visited.add(node_id)
+        visited[node_id] = track_images
         node = hidden.dynprompt.get_node(node_id)
-        add([node_id, node["class_type"], node["inputs"]])
+        kind = node["class_type"]
+        add([node_id, kind, node["inputs"]])
+        # Fun ControlNet / DiffSynth can attach hints to MODEL, outside the
+        # conditioning tensors hashed below. A filename alone is not an identity.
+        if track_images and kind in IMAGE_LOADERS:
+            image = node["inputs"].get("image")
+            if not isinstance(image, str):
+                raise _UnverifiableInput
+            with open(folder_paths.get_annotated_filepath(image), "rb") as stream:
+                add(hashlib.file_digest(stream, "sha256").hexdigest())
         for key, value in node["inputs"].items():
+            is_patch = kind == "ModelPatchLoader" and key == "name"
+            folder = "model_patches" if is_patch else MODEL_FILES.get(key)
             if is_link(value):
-                if key in MODEL_FILES:
+                if folder:
                     # A linked model picker hides the resolved file from this graph.
                     raise _UnverifiableInput
-                visit(value[0])
-            elif key in MODEL_FILES and isinstance(value, str):
-                filename = folder_paths.get_full_path(MODEL_FILES[key], value)
+                visit(value[0], track_images)
+            elif folder and isinstance(value, str):
+                filename = folder_paths.get_full_path(folder, value)
                 if filename and Path(filename).is_file():
                     stat = Path(filename).stat()
                     add([filename, stat.st_size, stat.st_mtime_ns])
+                elif is_patch:
+                    raise _UnverifiableInput
 
     try:
         inputs = hidden.dynprompt.get_node(hidden.unique_id)["inputs"]
         for name in MODEL_INPUTS:
             if is_link(inputs.get(name)):
                 add([name, inputs[name]])
-                visit(inputs[name][0])
+                visit(inputs[name][0], name in ("model", "vae"))
         for data in (latent, positive, negative):
             add(data)
     except (_UnverifiableInput, AttributeError, OSError):

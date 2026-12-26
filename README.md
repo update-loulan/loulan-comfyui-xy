@@ -42,7 +42,11 @@
 
 只在测试端连接 `model`、`positive`、`negative`、`latent`、`vae`。模型的 LoRA、采样模型设置等照常接在上游。每次测试端都按照它的 steps、CFG、denoise 执行。
 
-## 1.2.0 更新说明
+## 1.2.1 更新说明
+
+续跑时，XY 会检查接入模型分支的原生加载器所读取的控制图内容，以及模型补丁的路径、大小和修改时间。修复了 CFG 为 1 时部分采样器缺少负面条件的问题。涉及这些修复的旧测试在升级后可能会重新采样。[完整更新说明与 7 份示例下载](https://github.com/update-loulan/loulan-comfyui-xy/releases/tag/v1.2.1)
+
+### 1.2.0 更新说明
 
 试用 [Anima 收藏配对复测工作流](examples/anima-favorites-2x2.json)。示例只测 `euler / simple` 和 `heun / karras` 两组配对，每组分别用种子 42 和 43，共生成 4 张图。这个示例已打开「另存无标签原图」，原有 6 份工作流默认关闭该选项。[查看完整更新说明](https://github.com/update-loulan/loulan-comfyui-xy/releases/tag/v1.2.0)
 
